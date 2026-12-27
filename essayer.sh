@@ -79,6 +79,26 @@ sms 482933
 attendre 482933
 fermer
 
+echo "— L'accès à Messages reprend après une relance, puis avance seul"
+chmod 000 "$base"
+defaults write app.dynamicsnotifications connexionMessages -bool true
+open "$app" --args --base "$base"
+sleep 3
+screencapture -x dist/acces-attendu.png
+defaults read app.dynamicsnotifications connexionMessages >/dev/null
+chmod 600 "$base"
+sleep 4
+screencapture -x dist/acces-donne.png
+if defaults read app.dynamicsnotifications connexionMessages >/dev/null 2>&1; then echo "L'accès donné n'a pas été vu" >&2; exit 1; fi
+fermer
+
+echo "— Premier lancement"
+open "$app"
+sleep 3
+screencapture -x dist/premier-lancement.png
+[ "$(defaults read app.dynamicsnotifications connexionVue)" = 1 ]
+fermer
+
 echo "— Captures"
 transparence() { osascript -l JavaScript -e 'ObjC.import("AppKit"); "Transparence réduite : " + $.NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency'; }
 # La machine de GitHub réduit la transparence : une capture du verre opaque, puis les autres avec le vrai verre.
@@ -109,6 +129,17 @@ for mode in clair sombre; do
   sleep 3
   screencapture -x "dist/reglages-$mode.png"
   fermer
+done
+for etape in depart gmail-1 gmail-2 gmail-main gmail-fichier gmail-3 gmail-4 gmail-aide gmail-refus gmail-echec gmail-5 messages-1 messages-2 messages-vide messages-3 messages-4; do
+  # En sombre, les étapes qui montrent chaque élément au moins une fois.
+  case $etape in depart|gmail-1|gmail-2|gmail-main|gmail-3|messages-2) modes="clair sombre" ;; *) modes=clair ;; esac
+  for mode in $modes; do
+    open -n "$app" --args --demo --etape $etape --fond "$PWD/Outils/fond.svg" $([ $mode = sombre ] && echo --sombre)
+    sleep 1.5
+    pgrep -x DynamicsNotifications >/dev/null
+    screencapture -x "dist/connexion-$etape-$mode.png"
+    fermer
+  done
 done
 
 # L'icône, telle que macOS la dessine.

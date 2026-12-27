@@ -10,34 +10,51 @@ public struct GoogleAccount: Codable, Sendable {
     let clientSecret: String
     public let email: String
     let refreshToken: String
+
+    public var key: GoogleKey? { GoogleKey(id: clientID, secret: clientSecret) }
+}
+
+/// L'accord n'a pas été donné dans le navigateur, ou pas pour les mails.
+public struct AccessRefused: LocalizedError {
+    public var errorDescription: String? { "accord non donné dans le navigateur" }
 }
 
 public enum AccountStore {
-    private static func item(_ service: String) -> [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: "gmail"]
+    public static func load(service: String) throws -> GoogleAccount? { try read("gmail", service) }
+    public static func save(_ account: GoogleAccount, service: String) throws { try write(account, "gmail", "accès à Gmail", service) }
+    public static func delete(service: String) throws { try remove("gmail", service) }
+
+    /// La clé reste après une déconnexion : Google ne la montre qu'une fois, et sans l'accord elle n'ouvre rien.
+    public static func loadKey(service: String) throws -> GoogleKey? { try read("cle", service) }
+    public static func saveKey(_ key: GoogleKey, service: String) throws { try write(key, "cle", "clé Google", service) }
+    public static func deleteKey(service: String) throws { try remove("cle", service) }
+
+    private static func item(_ name: String, _ service: String) -> [CFString: Any] {
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: name]
     }
 
-    public static func load(service: String) throws -> GoogleAccount? {
-        var query = item(service)
+    private static func read<Value: Decodable>(_ name: String, _ service: String) throws -> Value? {
+        var query = item(name, service)
         query[kSecReturnData] = true
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = result as? Data else { throw failure(status) }
-        return try JSONDecoder().decode(GoogleAccount.self, from: data)
+        return try JSONDecoder().decode(Value.self, from: data)
     }
 
-    public static func save(_ account: GoogleAccount, service: String) throws {
-        try delete(service: service)
-        var query = item(service)
-        query[kSecValueData] = try JSONEncoder().encode(account)
-        query[kSecAttrLabel] = "Dynamics Notifications : accès à Gmail"
+    private static func write(_ value: some Encodable, _ name: String, _ label: String, _ service: String) throws {
+        let data = try JSONEncoder().encode(value)
+        try remove(name, service)
+        var query = item(name, service)
+        query[kSecValueData] = data
+        query[kSecAttrLabel] = "Dynamics Notifications : \(label)"
         let status = SecItemAdd(query as CFDictionary, nil)
         guard status == errSecSuccess else { throw failure(status) }
     }
 
-    public static func delete(service: String) throws {
-        let status = SecItemDelete(item(service) as CFDictionary)
+    private static func remove(_ name: String, _ service: String) throws {
+        let status = SecItemDelete(item(name, service) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw failure(status) }
     }
 
@@ -109,11 +126,16 @@ public final class GoogleSignIn {
         let callback = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<GoogleAuth.Callback, Error>) in
             if let result { continuation.resume(with: result) } else { waiter = continuation }
         }
-        guard case .code(let code) = callback else { throw ConnectionError.refused("accord non donné dans le navigateur") }
+        guard case .code(let code) = callback else { throw AccessRefused() }
         let tokens = try await GoogleClient.tokens(GoogleAuth.exchangeBody(code: code, clientID: clientID, clientSecret: clientSecret, redirect: redirect, verifier: verifier))
+        // Annulé pendant l'échange avec Google.
+        try Task.checkCancellation()
+        guard tokens.allowsMail else { throw AccessRefused() }
         guard let refreshToken = tokens.refreshToken, let email = tokens.email else { throw ConnectionError.refused("autorisation incomplète") }
         return GoogleAccount(clientID: clientID, clientSecret: clientSecret, email: email, refreshToken: refreshToken)
     }
+
+    public func cancel() { finish(.failure(CancellationError())) }
 
     /// À l'écoute sur ce Mac seulement, jamais sur le réseau.
     func listen() async throws -> UInt16 {
@@ -150,8 +172,8 @@ public final class GoogleSignIn {
                 let line = String(decoding: data ?? Data(), as: UTF8.self).prefix { !$0.isNewline }
                 let callback = GoogleAuth.callback(requestLine: String(line), state: self.state)
                 let text = switch callback {
-                case .code: "C'est fait. Tu peux fermer cette page et revenir à l'app."
-                case .refused: "L'accès n'a pas été donné. Tu peux fermer cette page."
+                case .code: "C’est fait. Tu peux fermer cette page et revenir à l’app."
+                case .refused: "L’accès n’a pas été donné. Tu peux fermer cette page."
                 case .unrelated: "Page inconnue."
                 }
                 let page = "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><title>Dynamics Notifications</title><p>\(text)</p></html>"

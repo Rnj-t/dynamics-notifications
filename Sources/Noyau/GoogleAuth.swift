@@ -4,7 +4,8 @@ import Foundation
 public enum GoogleAuth {
     /// IMAP n'accepte que ce droit, qui couvre toute la boîte : https://developers.google.com/workspace/gmail/imap/xoauth2-protocol
     /// L'app ouvre pourtant la boîte en lecture seule. « email » sert à connaître l'adresse, qu'IMAP demande.
-    static let scope = "https://mail.google.com/ openid email"
+    static let mailScope = "https://mail.google.com/"
+    static let scope = mailScope + " openid email"
     public static let tokenURL = URL(string: "https://oauth2.googleapis.com/token")!
 
     /// `challenge` : l'empreinte SHA-256 de `verifier`, en base64 pour adresses.
@@ -59,9 +60,13 @@ public enum GoogleAuth {
         public let expiresIn: Double
         public let refreshToken: String?
         let idToken: String?
+        let scope: String?
         enum CodingKeys: String, CodingKey {
-            case accessToken = "access_token", expiresIn = "expires_in", refreshToken = "refresh_token", idToken = "id_token"
+            case accessToken = "access_token", expiresIn = "expires_in", refreshToken = "refresh_token", idToken = "id_token", scope
         }
+
+        /// Google peut laisser décocher un droit : sans celui-ci, l'app ne lirait rien.
+        public var allowsMail: Bool { scope.map { $0.split(separator: " ").contains { $0 == GoogleAuth.mailScope } } ?? true }
 
         /// Reçu directement de Google en HTTPS : la signature n'apporterait rien de plus ici.
         public var email: String? {
@@ -78,6 +83,18 @@ public enum GoogleAuth {
         struct Failure: Decodable { let error: String }
         return try? JSONDecoder().decode(Failure.self, from: data).error
     }
+
+    /// Un mail prêt à envoyer à soi-même, avec un code d'essai, dans le bon compte.
+    public static func trialMailURL(email: String) -> URL {
+        var parts = URLComponents(string: "https://mail.google.com/mail/")!
+        parts.queryItems = [("authuser", email), ("view", "cm"), ("fs", "1"), ("to", email), ("su", trialSubject), ("body", trialBody)]
+            .map { URLQueryItem(name: $0.0, value: $0.1) }
+        // « + » est permis dans une adresse, mais une page web le lit comme une espace.
+        parts.percentEncodedQuery = parts.percentEncodedQuery?.replacing("+", with: "%2B")
+        return parts.url!
+    }
+
+    static let trialSubject = "Essai de Dynamics Notifications", trialBody = "Votre code est 482913"
 
     /// Ce que Gmail attend après « AUTHENTICATE XOAUTH2 ».
     public static func imapResponse(email: String, accessToken: String) -> String {

@@ -2,7 +2,7 @@
 
 App macOS native, gratuite et open source, qui montre dans l'encoche du MacBook les codes de connexion reçus par Gmail et par Messages (SMS et iMessage), dans l'esprit de la Dynamic Island.
 
-**En cours de développement : il n'y a pas encore d'app à installer.** Les codes s'affichent autour de l'encoche ou en Liquid Glass, et les réglages d'écran et de copie fonctionnent. Il manque le parcours du premier lancement, les mises à jour, la désinstallation et l'image disque.
+**En cours de développement : il n'y a pas encore d'app à installer.** Les codes s'affichent autour de l'encoche ou en Liquid Glass, les réglages d'écran et de copie fonctionnent, et une fenêtre guide la connexion à Gmail et à Messages. Il manque les mises à jour, la désinstallation et l'image disque.
 
 ## Ce que fera la première version
 
@@ -16,6 +16,7 @@ Ces règles guident le développement :
 
 - Les codes restent en mémoire : ni enregistrés sur le disque, ni écrits dans le journal.
 - Les messages sont lus sur ton Mac et n'en sortent pas. L'app se connectera seulement à Gmail, pour lire tes mails, et à GitHub, pour les mises à jour.
+- L'accès à Gmail et ta clé Google sont dans le trousseau de macOS. Déconnecter Gmail efface l'accès et garde la clé, que Google ne montre qu'une fois.
 - Aucune statistique d'usage.
 
 ## Développer
@@ -26,7 +27,7 @@ Ces règles guident le développement :
   - `Island` : ce que montre l'encoche, et pendant combien de temps.
   - `IslandLayout` : où dessiner autour de l'encoche.
   - `DisplayPreferences` : les écrans qui reçoivent les codes, et leur style.
-  - `ImapReader`, `MailMessage`, `GoogleAuth` : lisent les réponses de Gmail, les mails et la connexion Google.
+  - `ImapReader`, `MailMessage`, `GoogleAuth`, `GoogleKey` : lisent les réponses de Gmail, les mails, la connexion Google et le fichier de la clé.
 - `Sources/Connexions` : Gmail (IMAP IDLE, boîte ouverte en lecture seule) et Messages (`chat.db`, en lecture seule). Testées sur Mac avec un faux serveur et une fausse base.
 - `Sources/DynamicsNotifications` : l'app. `--demo` montre des codes inventés, pour les captures (voir `Demo.swift`).
 - `construire.sh` compile l'app. `essayer.sh`, sur GitHub seulement, fait arriver un faux SMS, clique sur « Copier » et fait les captures.

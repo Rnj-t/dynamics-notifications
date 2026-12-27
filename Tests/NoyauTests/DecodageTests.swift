@@ -124,6 +124,35 @@ import Testing
         #expect(String(decoding: GoogleAuth.form(["b": "4/0 é+&=", "a": "x_y-z"]), as: UTF8.self) == "a=x_y-z&b=4%2F0%20%C3%A9%2B%26%3D")
     }
 
+    @Test func cle() throws {
+        let id = "1-a.apps.googleusercontent.com"
+        func read(_ text: String) throws -> GoogleKey { try GoogleKey(file: Data(text.utf8)) }
+        let key = try read(#"{"installed":{"client_id":"\#(id)","project_id":"x","client_secret":"s","redirect_uris":["http://localhost"]}}"#)
+        #expect(key.clientID == id && key.clientSecret == "s")
+        #expect(throws: GoogleKey.Failure.web) { try read(#"{"web":{"client_id":"\#(id)","client_secret":"s"}}"#) }
+        for text in ["", "[]", "{}", #"{"installed":{}}"#, #"{"installed":{"client_id":"autre","client_secret":"s"}}"#] {
+            #expect(throws: GoogleKey.Failure.notAKey) { try read(text) }
+        }
+        #expect(GoogleKey(id: " \(id)\n", secret: " s ") == key)
+        #expect(GoogleKey(id: id, secret: " ") == nil)
+        #expect(GoogleKey(id: ".apps.googleusercontent.com", secret: "s") == nil)
+    }
+
+    @Test func droitDecoche() throws {
+        func allows(_ scope: String) throws -> Bool {
+            try JSONDecoder().decode(GoogleAuth.Tokens.self, from: Data(#"{"access_token":"t","expires_in":1\#(scope)}"#.utf8)).allowsMail
+        }
+        #expect(try allows(#","scope":"openid https://mail.google.com/ email""#))
+        #expect(try !allows(#","scope":"openid email""#))
+        #expect(try allows(""), "sans précision, Google a tout accordé")
+    }
+
+    @Test func mailDEssai() {
+        let url = GoogleAuth.trialMailURL(email: "moi+codes@exemple.fr").absoluteString
+        #expect(url.hasPrefix("https://mail.google.com/mail/?authuser=moi%2Bcodes@exemple.fr&"))
+        #expect(CodeDetector.detect(in: GoogleAuth.trialSubject + "\n" + GoogleAuth.trialBody)?.value == "482913")
+    }
+
     @Test func jetons() throws {
         let claims = GoogleAuth.base64URL(Data(#"{"email":"moi@exemple.fr"}"#.utf8))
         let tokens = try JSONDecoder().decode(GoogleAuth.Tokens.self, from: Data(#"{"access_token":"t","expires_in":3599,"id_token":"a.\#(claims).c"}"#.utf8))

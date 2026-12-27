@@ -316,13 +316,39 @@ private func mail(_ code: Int) -> String { "From: Exemple <a@exemple.fr>\r\nSubj
         #expect((response as? HTTPURLResponse)?.statusCode == 404)
     }
 
+    /// Le retour du navigateur, sans passer par Google.
+    private func answer(_ url: URL, _ query: String) {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
+        func value(_ name: String) -> String { items.first { $0.name == name }!.value! }
+        let back = URL(string: "\(value("redirect_uri"))/?state=\(value("state"))&\(query)")!
+        Task { _ = try? await URLSession.shared.data(from: back) }
+    }
+
+    @Test func accordRefuse() async {
+        await #expect(throws: AccessRefused.self) {
+            try await GoogleSignIn().run(clientID: "a", clientSecret: "b") { self.answer($0, "error=access_denied") }
+        }
+    }
+
+    @Test func annulation() async {
+        let signIn = GoogleSignIn()
+        await #expect(throws: CancellationError.self) {
+            try await signIn.run(clientID: "a", clientSecret: "b") { _ in signIn.cancel() }
+        }
+    }
+
     @Test func trousseau() throws {
         // Le trousseau de session n'existe pas partout : seulement sur la machine de GitHub.
         guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else { return }
         let service = "app.dynamicsnotifications.essai"
         try AccountStore.save(GoogleAccount(clientID: "a", clientSecret: "b", email: "c", refreshToken: "d"), service: service)
         #expect(try AccountStore.load(service: service)?.email == "c")
+        let key = GoogleKey(id: "1.apps.googleusercontent.com", secret: "s")!
+        try AccountStore.saveKey(key, service: service)
         try AccountStore.delete(service: service)
         #expect(try AccountStore.load(service: service) == nil)
+        #expect(try AccountStore.loadKey(service: service) == key, "la clé reste après une déconnexion")
+        try AccountStore.deleteKey(service: service)
+        #expect(try AccountStore.loadKey(service: service) == nil)
     }
 }

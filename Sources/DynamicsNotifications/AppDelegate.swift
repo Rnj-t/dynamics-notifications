@@ -4,11 +4,14 @@ import Noyau
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let settings = Settings(store: Demo.isOn ? Demo.store : .standard)
+    private let store = Demo.isOn ? Demo.store : UserDefaults.standard
+    private lazy var settings = Settings(store: store)
     private lazy var model = IslandModel(settings: settings)
     private lazy var panels = IslandPanels(model: model, settings: settings)
     private lazy var sources = Sources(onArrival: { [weak self] in _ = self?.model.receive($0) }, onFailure: { [weak self] in self?.model.warn($0) })
     private lazy var settingsWindow = SettingsWindow(settings: settings) { [weak self] in self?.tryCode() }
+    private lazy var connection = ConnectionModel(sources: sources, store: store)
+    private lazy var connectionWindow = ConnectionWindow(model: connection)
     private var item: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -16,9 +19,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let id = Bundle.main.bundleIdentifier, NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 { return NSApp.terminate(nil) }
         installMenus()
         _ = panels
-        if Demo.isOn { return Demo.start(model: model, settings: settings, showSettings: settingsWindow.show) }
-        model.onRepair = { [weak self] in self?.sources.repair($0) }
-        sources.start(database: Arguments.value("--base").map { URL(filePath: $0) })
+        if Demo.isOn {
+            return Demo.start(model: model, settings: settings, showSettings: settingsWindow.show) { [self] in
+                connection.go($0)
+                connectionWindow.show()
+            }
+        }
+        model.onRepair = { [weak self] in self?.repair($0) }
+        let database = Arguments.value("--base").map { URL(filePath: $0) }
+        sources.start(database: database)
+        if connection.resume(isTrial: database != nil) { connectionWindow.show() }
     }
 
     /// Rouvrir l'app depuis le Finder montre les réglages : c'est la seule façon d'y revenir si l'icône de la barre des menus est cachée.
@@ -60,11 +70,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         line("Gmail : \(gmailText)")
         switch sources.gmailState {
         case .stopped: action("Connecter Gmail…", #selector(connectGmail))
-        case .signInNeeded: action("Reconnecter Gmail…", #selector(connectGmail))
+        case .signInNeeded: action("Reconnecter Gmail…", #selector(reconnectGmail))
         default: action("Déconnecter Gmail", #selector(disconnectGmail))
         }
         line("Messages : \(messagesText)")
-        if sources.messagesState == .failed(.notAllowed) { action("Autoriser l’accès à Messages…", #selector(openPrivacy)) }
+        if sources.messagesState != .watching { action("Connecter Messages…", #selector(connectMessages)) }
         menu.addItem(.separator())
         action("Recevoir un code d’essai", #selector(tryCode))
         action("Réglages…", #selector(showSettings), ",")
@@ -91,9 +101,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func showSettings() { settingsWindow.show() }
-    @objc private func connectGmail() { sources.connectGmail() }
+    private func repair(_ source: NoticeSource) { if source == .gmail { reconnectGmail() } else { connectMessages() } }
+
+    @objc private func connectGmail() {
+        connection.connectGmail()
+        connectionWindow.show()
+    }
+
+    @objc private func reconnectGmail() {
+        connection.reconnectGmail()
+        connectionWindow.show()
+    }
+
+    @objc private func connectMessages() {
+        connection.connectMessages()
+        connectionWindow.show()
+    }
+
     @objc private func disconnectGmail() { sources.disconnectGmail() }
-    @objc private func openPrivacy() { sources.openPrivacy() }
 
     @objc private func tryCode() {
         // Une minute suffit pour un essai, et un nouvel essai remplace le précédent.
