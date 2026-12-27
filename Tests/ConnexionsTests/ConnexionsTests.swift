@@ -340,7 +340,7 @@ private func mail(_ code: Int) -> String { "From: Exemple <a@exemple.fr>\r\nSubj
     @Test func trousseau() throws {
         // Le trousseau de session n'existe pas partout : seulement sur la machine de GitHub.
         guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else { return }
-        let service = "app.dynamicsnotifications.essai"
+        let service = "app.dynamicnotifications.essai"
         try AccountStore.save(GoogleAccount(clientID: "a", clientSecret: "b", email: "c", refreshToken: "d"), service: service)
         #expect(try AccountStore.load(service: service)?.email == "c")
         let key = GoogleKey(id: "1.apps.googleusercontent.com", secret: "s")!

@@ -4,7 +4,7 @@
 # Le garder : avec un autre certificat, les apps déjà installées refuseraient les mises à jour.
 # Usage : creer-certificat.sh [dossier]   (avec un dossier, rien n'est copié : pour les essais)
 set -euo pipefail
-dossier=${1:-"$HOME/Library/Application Support/Dynamics Notifications-signature"}
+dossier=${1:-"$HOME/Library/Application Support/Dynamic Notifications-signature"}
 if [ ! -s "$dossier/secret" ]; then
   umask 077
   mkdir -p "$dossier"
@@ -17,7 +17,7 @@ distinguished_name = nom
 x509_extensions = usage
 prompt = no
 [nom]
-CN = Dynamics Notifications
+CN = Dynamic Notifications
 [usage]
 basicConstraints = critical, CA:false
 keyUsage = critical, digitalSignature

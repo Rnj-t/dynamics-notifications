@@ -3,7 +3,7 @@ import AppKit
 /// Ouverte depuis l'image disque, l'app propose de se copier dans Applications. macOS lierait sinon ses autorisations à une copie qui disparaît.
 @MainActor
 enum Installer {
-    private static let target = URL(filePath: "/Applications/Dynamics Notifications.app")
+    private static let target = URL(filePath: "/Applications/Dynamic Notifications.app")
 
     /// Une image disque est en lecture seule, comme le dossier provisoire d'où macOS lance une app téléchargée et jamais déplacée.
     static var isNeeded: Bool {
@@ -51,7 +51,7 @@ enum Installer {
     private static func install() throws {
         let files = FileManager.default
         // Copier d'abord à côté : si le disque est plein, la version en place n'est pas touchée.
-        let waiting = target.deletingLastPathComponent().appending(path: ".Dynamics Notifications-nouvelle")
+        let waiting = target.deletingLastPathComponent().appending(path: ".Dynamic Notifications-nouvelle")
         try? files.removeItem(at: waiting)
         defer { try? files.removeItem(at: waiting) }
         try files.copyItem(at: Bundle.main.bundleURL, to: waiting)

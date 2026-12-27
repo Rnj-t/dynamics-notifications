@@ -4,16 +4,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # Le script installe et supprime l'app dans Applications, et change l'apparence du Mac.
 if [ "${GITHUB_ACTIONS:-}" != true ]; then echo "À lancer sur GitHub seulement." >&2; exit 1; fi
-nom="Dynamics Notifications"
-image="dist/Dynamics-Notifications.dmg"
+nom="Dynamic Notifications"
+image="dist/Dynamic-Notifications.dmg"
 volume="/Volumes/$nom"
 installee="/Applications/$nom.app"
 travail=$(mktemp -d)
-fermer() { pkill -x DynamicsNotifications || true; while pgrep -x DynamicsNotifications >/dev/null; do sleep 0.1; done; }
+fermer() { pkill -x DynamicNotifications || true; while pgrep -x DynamicNotifications >/dev/null; do sleep 0.1; done; }
 trap 'fermer; hdiutil detach "$volume" -force >/dev/null 2>&1 || true; rm -rf "${travail:?}"' EXIT
 echouer() { echo "Échec : $1" >&2; ps -axww -o pid=,command= | grep "[D]ynamicsNotifications" >&2 || true; screencapture -x dist/echec-image.png; exit 1; }
 patienter() { local quoi=$1; shift; for _ in $(seq 60); do "$@" >/dev/null 2>&1 && return; sleep 0.25; done; echouer "$quoi"; }
-tourne() { ps -axww -o command= | programme="$1/Contents/MacOS/DynamicsNotifications" awk 'index($0, ENVIRON["programme"]) == 1 { vu = 1 } END { exit !vu }'; }
+tourne() { ps -axww -o command= | programme="$1/Contents/MacOS/DynamicNotifications" awk 'index($0, ENVIRON["programme"]) == 1 { vu = 1 } END { exit !vu }'; }
 [ ! -e "$installee" ]
 
 swift Outils/ecran.swift >/dev/null
@@ -42,7 +42,7 @@ open "$installee"
 patienter "l'app installée ne démarre pas" tourne "$installee"
 sleep 3
 screencapture -x dist/image-installee.png
-[ "$(defaults read app.dynamicsnotifications connexionVue)" = 1 ] || echouer "la fenêtre de connexion ne s'est pas ouverte"
+[ "$(defaults read app.dynamicnotifications connexionVue)" = 1 ] || echouer "la fenêtre de connexion ne s'est pas ouverte"
 fermer
 rm -rf "${installee:?}"
 
@@ -58,7 +58,7 @@ if tourne "$volume/$nom.app"; then echouer "l'app de l'image tourne encore"; fi
 codesign --verify --strict "$installee"
 
 echo "— Remplace une version ouverte, sans toucher aux réglages"
-defaults write app.dynamicsnotifications essai -string garde
+defaults write app.dynamicnotifications essai -string garde
 touch "$installee/Contents/Resources/ancienne"
 open -n "$volume/$nom.app"
 patienter "l'app de l'image ne démarre pas" tourne "$volume/$nom.app"
@@ -68,9 +68,9 @@ screencapture -x dist/image-remplacer.png
 patienter "l'ancienne version est toujours là" test ! -e "$installee/Contents/Resources/ancienne"
 patienter "la nouvelle version ne démarre pas" tourne "$installee"
 codesign --verify --strict "$installee"
-[ "$(defaults read app.dynamicsnotifications essai)" = garde ]
-[ -z "$(ls -A /Applications | grep '^\.Dynamics' || true)" ] || echouer "une copie provisoire est restée"
-defaults delete app.dynamicsnotifications essai
+[ "$(defaults read app.dynamicnotifications essai)" = garde ]
+[ -z "$(ls -A /Applications | grep '^\.Dynamic' || true)" ] || echouer "une copie provisoire est restée"
+defaults delete app.dynamicnotifications essai
 fermer
 rm -rf "${installee:?}"
 

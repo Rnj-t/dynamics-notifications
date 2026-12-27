@@ -48,7 +48,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       # En zip : sinon, les droits d'exécution se perdent.
-      - run: ditto -c -k --keepParent "dist/Dynamics Notifications.app" dist/a-signer.zip
+      - run: ditto -c -k --keepParent "dist/Dynamic Notifications.app" dist/a-signer.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app
@@ -83,7 +83,7 @@ jobs:
       - name: Signer l'app et préparer l'image disque
         if: steps.signature.outputs.publiable == 'oui'
         run: |
-          app="dist/Dynamics Notifications.app"
+          app="dist/Dynamic Notifications.app"
           ditto -x -k dist/a-signer.zip dist
           codesign --force --options runtime --sign "$SIGNATURE" "$app"
           codesign --verify --strict "$app"
@@ -105,13 +105,13 @@ jobs:
           cat > dist/note.md <<FIN
           - $nouveaute.
 
-          Pour installer : télécharge \`Dynamics-Notifications.dmg\` ci-dessous, puis suis les étapes de la [présentation]($page#installer).
+          Pour installer : télécharge \`Dynamic-Notifications.dmg\` ci-dessous, puis suis les étapes de la [présentation]($page#installer).
 
           [Détail du changement]($page/commit/$GITHUB_SHA)
           FIN
           # L'envoi du fichier échoue parfois chez GitHub. « gh » retire alors la version incomplète : recommencer.
           for essai in 1 2 3; do
-            gh release create "v$version-$NUMERO" dist/Dynamics-Notifications.dmg --target "$GITHUB_SHA" --title "$version ($NUMERO)" --notes-file dist/note.md --latest && exit 0
+            gh release create "v$version-$NUMERO" dist/Dynamic-Notifications.dmg --target "$GITHUB_SHA" --title "$version ($NUMERO)" --notes-file dist/note.md --latest && exit 0
             sleep $((essai * 10))
           done
           exit 1

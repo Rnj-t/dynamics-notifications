@@ -4,7 +4,7 @@ import Foundation
 
 let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
 let alert = windows.lazy
-    .filter { ($0[kCGWindowOwnerName as String] as? String)?.replacingOccurrences(of: " ", with: "") == "DynamicsNotifications" }
+    .filter { ($0[kCGWindowOwnerName as String] as? String)?.replacingOccurrences(of: " ", with: "") == "DynamicNotifications" }
     .compactMap { ($0[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }
     // L'icône de la barre des menus est aussi une fenêtre.
     .first { $0.height > 150 }

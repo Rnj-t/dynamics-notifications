@@ -49,14 +49,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let app = NSMenu()
         app.addItem(withTitle: "Réglages…", action: #selector(showSettings), keyEquivalent: ",").target = self
         app.addItem(withTitle: "Fermer", action: #selector(NSWindow.performClose), keyEquivalent: "w")
-        app.addItem(withTitle: "Quitter Dynamics Notifications", action: #selector(NSApplication.terminate), keyEquivalent: "q")
+        app.addItem(withTitle: "Quitter Dynamic Notifications", action: #selector(NSApplication.terminate), keyEquivalent: "q")
         let main = NSMenu()
         main.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = app
         main.addItem(withTitle: "Édition", action: nil, keyEquivalent: "").submenu = edit
         NSApp.mainMenu = main
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "ellipsis.rectangle", accessibilityDescription: "Dynamics Notifications")
+        item.button?.image = NSImage(systemSymbolName: "ellipsis.rectangle", accessibilityDescription: "Dynamic Notifications")
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.delegate = self

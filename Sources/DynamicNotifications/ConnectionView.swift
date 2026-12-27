@@ -276,7 +276,7 @@ struct ConnectionView: View {
     @ViewBuilder private var messagesGuide: some View {
         Header(.messages, "Ouvre l’accès dans Réglages Système", "Garde cette fenêtre à côté. Elle avancera toute seule.")
         Card {
-            Row(icon: Mark.number(1), "Active Dynamics Notifications", "Dans « Accès complet au disque ». Absente ? Ajoute‑la avec +.") { Button("Ouvrir", action: model.openPrivacy).main() }
+            Row(icon: Mark.number(1), "Active Dynamic Notifications", "Dans « Accès complet au disque ». Absente ? Ajoute‑la avec +.") { Button("Ouvrir", action: model.openPrivacy).main() }
             if Self.limitsFolders {
                 Divider()
                 Row(icon: Mark.number(2), "Clique sur « Choisir un dossier »", "N’active pas l’accès à tout le disque.")

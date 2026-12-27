@@ -48,7 +48,7 @@ public enum AccountStore {
         try remove(name, service)
         var query = item(name, service)
         query[kSecValueData] = data
-        query[kSecAttrLabel] = "Dynamics Notifications : \(label)"
+        query[kSecAttrLabel] = "Dynamic Notifications : \(label)"
         let status = SecItemAdd(query as CFDictionary, nil)
         guard status == errSecSuccess else { throw failure(status) }
     }
@@ -176,7 +176,7 @@ public final class GoogleSignIn {
                 case .refused: "L’accès n’a pas été donné. Tu peux fermer cette page."
                 case .unrelated: "Page inconnue."
                 }
-                let page = "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><title>Dynamics Notifications</title><p>\(text)</p></html>"
+                let page = "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><title>Dynamic Notifications</title><p>\(text)</p></html>"
                 let head = "HTTP/1.1 \(callback == .unrelated ? "404 Not Found" : "200 OK")\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(page.utf8.count)\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
                 connection.send(content: Data((head + page).utf8), isComplete: true, completion: .contentProcessed { _ in
                     connection.cancel()

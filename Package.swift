@@ -10,13 +10,13 @@ var targets: [Target] = [
 targets += [
     .target(name: "Connexions", dependencies: ["Noyau"]),
     .testTarget(name: "ConnexionsTests", dependencies: ["Connexions", "Noyau"]),
-    .executableTarget(name: "DynamicsNotifications", dependencies: ["Connexions", "Noyau"]),
+    .executableTarget(name: "DynamicNotifications", dependencies: ["Connexions", "Noyau"]),
     .executableTarget(name: "Prototype", dependencies: ["Connexions", "Noyau"]),
 ]
 #endif
 
 let package = Package(
-    name: "DynamicsNotifications",
+    name: "DynamicNotifications",
     platforms: [.macOS(.v26)],
     targets: targets,
     swiftLanguageModes: [.v5]

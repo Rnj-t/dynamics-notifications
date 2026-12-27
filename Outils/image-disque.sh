@@ -1,11 +1,11 @@
 #!/bin/bash
-# Prépare « dist/Dynamics-Notifications.dmg » à partir de l'app compilée : une fenêtre où glisser l'app dans Applications.
+# Prépare « dist/Dynamic-Notifications.dmg » à partir de l'app compilée : une fenêtre où glisser l'app dans Applications.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Le script pilote le Finder.
 if [ "${GITHUB_ACTIONS:-}" != true ]; then echo "À lancer sur GitHub seulement." >&2; exit 1; fi
-nom="Dynamics Notifications"
-image="dist/Dynamics-Notifications.dmg"
+nom="Dynamic Notifications"
+image="dist/Dynamic-Notifications.dmg"
 travail=$(mktemp -d)
 volume="/Volumes/$nom"
 detacher() { for _ in 1 2 3 4 5; do [ -d "$volume" ] || return 0; hdiutil detach "$volume" >/dev/null 2>&1 || sleep 1; done; [ ! -d "$volume" ]; }

@@ -4,10 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 # Le script déplace le pointeur et change le presse-papiers.
 if [ "${GITHUB_ACTIONS:-}" != true ]; then echo "À lancer sur GitHub seulement." >&2; exit 1; fi
-app="dist/Dynamics Notifications.app"
+app="dist/Dynamic Notifications.app"
 travail=$(mktemp -d)
 base="$travail/chat.db"
-fermer() { pkill -x DynamicsNotifications || true; while pgrep -x DynamicsNotifications >/dev/null; do sleep 0.1; done; }
+fermer() { pkill -x DynamicNotifications || true; while pgrep -x DynamicNotifications >/dev/null; do sleep 0.1; done; }
 trap 'fermer; exec 3>&- || true; rm -rf "${travail:?}"' EXIT
 
 swift Outils/ecran.swift
@@ -21,7 +21,7 @@ capturer() { # nom, puis options de la démonstration
   "$travail/survoler" 20 500
   open -n "$app" --args --demo --fond "$PWD/Outils/fond.svg" "$@"
   sleep 2.5
-  pgrep -x DynamicsNotifications >/dev/null
+  pgrep -x DynamicNotifications >/dev/null
   screencapture -x -R "$((milieu - 300)),0,600,240" "dist/$nom.png"
   fermer
 }
@@ -81,22 +81,22 @@ fermer
 
 echo "— L'accès à Messages reprend après une relance, puis avance seul"
 chmod 000 "$base"
-defaults write app.dynamicsnotifications connexionMessages -bool true
+defaults write app.dynamicnotifications connexionMessages -bool true
 open "$app" --args --base "$base"
 sleep 3
 screencapture -x dist/acces-attendu.png
-defaults read app.dynamicsnotifications connexionMessages >/dev/null
+defaults read app.dynamicnotifications connexionMessages >/dev/null
 chmod 600 "$base"
 sleep 4
 screencapture -x dist/acces-donne.png
-if defaults read app.dynamicsnotifications connexionMessages >/dev/null 2>&1; then echo "L'accès donné n'a pas été vu" >&2; exit 1; fi
+if defaults read app.dynamicnotifications connexionMessages >/dev/null 2>&1; then echo "L'accès donné n'a pas été vu" >&2; exit 1; fi
 fermer
 
 echo "— Premier lancement"
 open "$app"
 sleep 3
 screencapture -x dist/premier-lancement.png
-[ "$(defaults read app.dynamicsnotifications connexionVue)" = 1 ]
+[ "$(defaults read app.dynamicnotifications connexionVue)" = 1 ]
 fermer
 
 echo "— Captures"
@@ -139,7 +139,7 @@ for etape in depart gmail-1 gmail-2 gmail-main gmail-fichier gmail-3 gmail-4 gma
     # Un clic dans la marge gauche rend la fenêtre active : sinon, macOS grise le bouton principal.
     "$travail/survoler" $((milieu - 235)) 350 clic
     sleep 0.4
-    pgrep -x DynamicsNotifications >/dev/null
+    pgrep -x DynamicNotifications >/dev/null
     screencapture -x "dist/connexion-$etape-$mode.png"
     fermer
   done

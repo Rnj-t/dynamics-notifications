@@ -5,7 +5,7 @@ import Noyau
 /// Gmail et Messages : les écoute, et signale une seule fois une source qui s'arrête.
 @MainActor
 final class Sources: ObservableObject {
-    private static let service = "app.dynamicsnotifications.gmail"
+    private static let service = "app.dynamicnotifications.gmail"
 
     @Published private(set) var gmailState = GmailWatcher.State.stopped
     @Published private(set) var messagesState = MessagesWatcher.State.stopped

@@ -94,7 +94,7 @@ public enum GoogleAuth {
         return parts.url!
     }
 
-    static let trialSubject = "Essai de Dynamics Notifications", trialBody = "Votre code est 482913"
+    static let trialSubject = "Essai de Dynamic Notifications", trialBody = "Votre code est 482913"
 
     /// Ce que Gmail attend après « AUTHENTICATE XOAUTH2 ».
     public static func imapResponse(email: String, accessToken: String) -> String {
