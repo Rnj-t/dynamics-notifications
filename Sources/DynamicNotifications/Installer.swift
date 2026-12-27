@@ -71,23 +71,29 @@ enum Installer {
     }
 
     private static func quitOthers() throws {
-        func others() -> [NSRunningApplication] {
-            NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").filter { $0 != .current }
-        }
-        others().forEach { $0.terminate() }
+        OtherCopies.running.forEach { $0.terminate() }
         let limit = Date() + 5
-        while !others().isEmpty, Date() < limit { RunLoop.current.run(until: Date() + 0.1) }
-        guard others().isEmpty else { throw Refusal(errorDescription: "La version déjà ouverte ne s’est pas fermée. Quitte-la, puis réessaie.") }
+        while !OtherCopies.running.isEmpty, Date() < limit { RunLoop.current.run(until: Date() + 0.1) }
+        guard OtherCopies.running.isEmpty else { throw Refusal(errorDescription: "La version déjà ouverte ne s’est pas fermée. Quitte-la, puis réessaie.") }
+    }
+}
+
+@MainActor
+enum OtherCopies {
+    /// macOS garde un instant dans sa liste une app qui vient de se fermer : vérifier que son processus existe encore.
+    static var running: [NSRunningApplication] {
+        NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            .filter { $0 != .current && !$0.isTerminated && kill($0.processIdentifier, 0) == 0 }
     }
 }
 
 @MainActor
 enum Relaunch {
-    /// Une deuxième copie se fermerait aussitôt : attendre que celle-ci soit partie.
+    /// Une deuxième copie se fermerait aussitôt : attendre que celle-ci soit partie. Juste après, macOS refuse parfois d'ouvrir : réessayer.
     static func afterQuitting(_ path: String) throws {
         let process = Process()
         process.executableURL = URL(filePath: "/bin/sh")
-        process.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$2\"", "sh", "\(getpid())", path]
+        process.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; for i in 1 2 3 4 5; do /usr/bin/open \"$2\" && exit; sleep 0.5; done", "sh", "\(getpid())", path]
         try process.run()
         NSApp.terminate(nil)
     }

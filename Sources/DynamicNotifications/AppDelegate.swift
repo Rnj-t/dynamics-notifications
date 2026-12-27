@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         if !Demo.isOn, Installer.isNeeded { return Installer.start() }
         // Deux copies montreraient chaque code deux fois.
-        if let id = Bundle.main.bundleIdentifier, NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 { return NSApp.terminate(nil) }
+        if !OtherCopies.running.isEmpty { return NSApp.terminate(nil) }
         installMenus()
         _ = panels
         if Demo.isOn {
