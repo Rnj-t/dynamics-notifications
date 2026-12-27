@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var item: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if !Demo.isOn, Installer.isNeeded { return Installer.run() }
         // Deux copies montreraient chaque code deux fois.
         if let id = Bundle.main.bundleIdentifier, NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 { return NSApp.terminate(nil) }
         installMenus()

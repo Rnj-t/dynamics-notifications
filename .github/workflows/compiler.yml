@@ -2,14 +2,15 @@ name: Compiler
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md"]
+    # Ces fichiers ne changent pas l'app : inutile de publier une version.
+    paths-ignore: ["**.md", ".github/**"]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: compiler-${{ github.ref }}
-  # Sur main, ne jamais couper une exécution : elle publiera l'app plus tard.
+  # Sur main, ne jamais couper une publication en cours.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   noyau:
@@ -20,3 +21,100 @@ jobs:
         with:
           persist-credentials: false
       - run: swift test
+
+  # Compile et essaie l'app avec un certificat jetable. Ce travail n'a accès ni au vrai certificat, ni à l'écriture dans le dépôt.
+  app:
+    needs: noyau
+    if: github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      NUMERO: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - run: swift test
+      - run: Outils/importer-certificat.sh
+      - run: ./construire.sh
+      - run: Outils/image-disque.sh
+      - run: Outils/essayer-image-disque.sh
+      - run: ./essayer.sh
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: captures
+          path: dist/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      # En zip : sinon, les droits d'exécution se perdent.
+      - run: ditto -c -k --keepParent "dist/Dynamics Notifications.app" dist/a-signer.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: dist/a-signer.zip
+          if-no-files-found: error
+
+  # Seulement si tout a réussi. L'environnement « publication » garde le vrai certificat.
+  publier:
+    needs: app
+    if: github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 10
+    environment: publication
+    permissions:
+      contents: write
+    env:
+      NUMERO: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: dist
+      - name: Préparer la signature
+        id: signature
+        run: Outils/importer-certificat.sh
+        env:
+          CERTIFICAT: ${{ secrets.CERTIFICAT }}
+      # La même app que celle des essais : seule la signature change.
+      - name: Signer l'app et préparer l'image disque
+        if: steps.signature.outputs.publiable == 'oui'
+        run: |
+          app="dist/Dynamics Notifications.app"
+          ditto -x -k dist/a-signer.zip dist
+          codesign --force --options runtime --sign "$SIGNATURE" "$app"
+          codesign --verify --strict "$app"
+          [ "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$NUMERO" ]
+          Outils/image-disque.sh
+      - name: Publier l'app
+        if: steps.signature.outputs.publiable == 'oui'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          # Une compilation relancée tard ne doit pas remplacer une version plus récente.
+          recente=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name | select(test("^v[0-9.]+-[0-9]+$")) | sub("^.*-"; "")' | sort -n | tail -1)
+          if [ "${recente:-0}" -ge "$NUMERO" ]; then echo "::warning::La version ($recente) est déjà en ligne : la ($NUMERO) n'est pas publiée."; exit 0; fi
+          version=$(plutil -extract CFBundleShortVersionString raw Ressources/Info.plist)
+          # La note reprend le titre de la pull request, sans son numéro : l'écrire pour les utilisateurs.
+          nouveaute=$(git log -1 --format=%s | sed -E 's/ \(#[0-9]+\)$//')
+          page="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          cat > dist/note.md <<FIN
+          - $nouveaute.
+
+          Pour installer : télécharge \`Dynamics-Notifications.dmg\` ci-dessous, puis suis les étapes de la [présentation]($page#installer).
+
+          [Détail du changement]($page/commit/$GITHUB_SHA)
+          FIN
+          # L'envoi du fichier échoue parfois chez GitHub. « gh » retire alors la version incomplète : recommencer.
+          for essai in 1 2 3; do
+            gh release create "v$version-$NUMERO" dist/Dynamics-Notifications.dmg --target "$GITHUB_SHA" --title "$version ($NUMERO)" --notes-file dist/note.md --latest && exit 0
+            sleep $((essai * 10))
+          done
+          exit 1
+      - name: Rappeler le secret manquant
+        if: steps.signature.outputs.publiable != 'oui'
+        run: echo "::warning::Le secret CERTIFICAT est absent. L'app est compilée et essayée, mais pas publiée."

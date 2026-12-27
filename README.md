@@ -2,7 +2,17 @@
 
 App macOS native, gratuite et open source, qui montre dans l'encoche du MacBook les codes de connexion reçus par Gmail et par Messages (SMS et iMessage), dans l'esprit de la Dynamic Island.
 
-**En cours de développement : il n'y a pas encore d'app à installer.** Les codes s'affichent autour de l'encoche ou en Liquid Glass, les réglages d'écran et de copie fonctionnent, et une fenêtre guide la connexion à Gmail et à Messages. Il manque les mises à jour, la désinstallation et l'image disque.
+**En cours de développement : aucune version n'est encore publiée.** Il manque les mises à jour automatiques et la désinstallation depuis l'app.
+
+## Installer
+
+Il faut un Mac à puce Apple et macOS 26 ou plus récent.
+
+1. Quand une version sera publiée, télécharge `Dynamics-Notifications.dmg` dans la [dernière version](https://github.com/Rnj-t/dynamics-notifications/releases/latest), ouvre-le, puis glisse l'app dans Applications.
+2. Au premier lancement, macOS prévient qu'il ne peut pas vérifier l'app : elle n'est pas validée par Apple, ce qui demande un abonnement payant. Pour l'ouvrir quand même : Réglages Système, Confidentialité et sécurité, « Ouvrir quand même ».
+3. L'app te guide ensuite pour connecter Gmail et Messages.
+
+Ouverte sans avoir été glissée, l'app propose de se copier elle-même dans Applications.
 
 ## Ce que fera la première version
 
@@ -31,11 +41,14 @@ Ces règles guident le développement :
 - `Sources/Connexions` : Gmail (IMAP IDLE, boîte ouverte en lecture seule) et Messages (`chat.db`, en lecture seule). Testées sur Mac avec un faux serveur et une fausse base.
 - `Sources/DynamicsNotifications` : l'app. `--demo` montre des codes inventés, pour les captures (voir `Demo.swift`).
 - `construire.sh` compile l'app. `essayer.sh`, sur GitHub seulement, fait arriver un faux SMS, clique sur « Copier » et fait les captures.
+- `Outils/image-disque.sh` prépare le .dmg, et `Outils/essayer-image-disque.sh` l'essaie comme un utilisateur. Sur GitHub seulement.
 - `Ressources/AppIcon.icon` : l'icône en calques. macOS ajoute le verre et les variantes.
 - `Sources/Prototype` : l'app de mesure, avec un menu et des notifications standard. Elle écrit les temps dans `~/Library/Logs/Dynamics Notifications/mesures.csv`, sans code, texte ni expéditeur. Ses notifications passent par macOS, qui garde le code dans son centre de notifications jusqu'à sa péremption.
 - `Tests/NoyauTests` : les tests de la logique. Les messages d'exemple sont inventés.
 
 Pourquoi ne pas utiliser les Live Activities de macOS 27.3 ? Sur un Mac sans Dynamic Island, macOS les montre dans la barre des menus, pas dans l'encoche. Et une app doit être au premier plan pour en démarrer une, alors qu'un code arrive pendant qu'on utilise une autre app.
+
+**Signature.** Toutes les versions sont signées par le même certificat, gardé dans le secret `CERTIFICAT` de l'environnement GitHub « publication », réservé à `main`. Sans lui, macOS redemanderait les autorisations à chaque version, et rien n'est publié. Pour publier sa propre version : lancer une fois `Outils/creer-certificat.sh`, puis coller le résultat dans ce secret.
 
 ## Licence
 
