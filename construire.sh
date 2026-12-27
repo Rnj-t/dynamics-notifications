@@ -10,6 +10,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --arch arm64 --show-bin-path)/DynamicsNotifications" "$app/Contents/MacOS/"
 cp Ressources/Info.plist "$app/Contents/"
+cp Ressources/Gmail.png "$app/Contents/Resources/"
 # « swift build » de Xcode 27 inscrit la version minimale de macOS à la place de celle du SDK, et macOS donnerait à l'app
 # le rendu d'une version plus ancienne : https://github.com/swiftlang/swift-build/issues/1887
 lire() { vtool -show-build "$binaire" | awk -v champ="$1" '$1 == champ { print $2; exit }'; }

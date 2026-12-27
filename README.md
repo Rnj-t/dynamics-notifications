@@ -39,4 +39,4 @@ Pourquoi ne pas utiliser les Live Activities de macOS 27.3 ? Sur un Mac sans Dyn
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE), sauf `Ressources/Gmail.png` : cette icône appartient à Google et sert seulement à indiquer qu'un code vient de Gmail. Gmail est une marque de Google LLC. Ce projet n'est ni affilié à Google, ni approuvé par Google.

@@ -31,13 +31,17 @@ struct SourceIcon: View {
     private static let bleed: CGFloat = 1024 / 824
     private static let messages = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.MobileSMS")
         .map { NSWorkspace.shared.icon(forFile: $0.path) }
+    /// Gmail n'est pas une app du Mac : son icône officielle, propriété de Google, est fournie avec la nôtre.
+    private static let gmail = Bundle.main.url(forResource: "Gmail", withExtension: "png").flatMap(NSImage.init(contentsOf:))
 
     var body: some View {
         Group {
             if source == .messages, let icon = Self.messages {
                 Image(nsImage: icon).resizable().frame(width: size * Self.bleed, height: size * Self.bleed)
+            } else if source == .gmail, let icon = Self.gmail {
+                // L'image est carrée : c'est l'App Store, ou ici l'app, qui l'arrondit.
+                Image(nsImage: icon).resizable().interpolation(.high).clipShape(.rect(cornerRadius: size * 0.25, style: .continuous))
             } else {
-                // Une enveloppe neutre : l'icône de Gmail appartient à Google, et ce dépôt est public.
                 RoundedRectangle(cornerRadius: size * 0.25, style: .continuous).fill(.white).stroke(.black.opacity(0.12), lineWidth: 0.5)
                     .overlay { Image(systemName: source == .gmail ? "envelope.fill" : "message.fill").font(.system(size: size * 0.46)).foregroundStyle(.red) }
             }
