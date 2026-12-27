@@ -54,6 +54,13 @@ enum Demo {
         "messages-1": .messagesIntro, "messages-2": .messagesGuide, "messages-vide": .messagesEmpty, "messages-3": .messagesTransfer, "messages-4": .messagesDone,
     ]
 
+    /// Une clé inventée, lue comme une vraie.
+    static func keyFile() -> URL {
+        let url = FileManager.default.temporaryDirectory.appending(path: "client_secret_exemple.json")
+        try? Data(#"{"installed":{"client_id":"exemple.apps.googleusercontent.com","client_secret":"exemple"}}"#.utf8).write(to: url)
+        return url
+    }
+
     private static func notice(_ id: String, _ code: String, _ sender: String, _ source: NoticeSource, minutes: Int, age: TimeInterval) -> CodeNotice {
         CodeNotice(id: id, code: DetectedCode(value: code, validMinutes: minutes), sender: sender, source: source, receivedAt: Date() - age)
     }

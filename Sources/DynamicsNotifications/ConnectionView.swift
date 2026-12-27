@@ -237,7 +237,7 @@ struct ConnectionView: View {
             if sources.received.contains(.gmail) {
                 Row(icon: Mark.ok, "Un code est arrivé", "La connexion marche du début à la fin.")
             } else {
-                Row(icon: Mark.symbol("envelope"), "Faire un essai", "Gmail s’ouvre avec un mail prêt, à envoyer à toi-même.") { Button("Préparer", action: model.sendTrialMail) }
+                Row(icon: Mark.symbol("envelope"), "Faire un essai", "Gmail s’ouvre avec un mail prêt, à envoyer à toi‑même.") { Button("Préparer", action: model.sendTrialMail) }
             }
         }
         if model.fileProblem { trashNote }
@@ -276,7 +276,7 @@ struct ConnectionView: View {
     @ViewBuilder private var messagesGuide: some View {
         Header(.messages, "Ouvre l’accès dans Réglages Système", "Garde cette fenêtre à côté. Elle avancera toute seule.")
         Card {
-            Row(icon: Mark.number(1), "Active Dynamics Notifications", "Dans « Accès complet au disque ». Absente ? Ajoute-la avec +.") { Button("Ouvrir", action: model.openPrivacy).main() }
+            Row(icon: Mark.number(1), "Active Dynamics Notifications", "Dans « Accès complet au disque ». Absente ? Ajoute‑la avec +.") { Button("Ouvrir", action: model.openPrivacy).main() }
             if Self.limitsFolders {
                 Divider()
                 Row(icon: Mark.number(2), "Clique sur « Choisir un dossier »", "N’active pas l’accès à tout le disque.")
@@ -391,7 +391,7 @@ private struct Row<Icon: View, Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            icon.frame(minWidth: 22)
+            icon.frame(minWidth: 24)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).lineLimit(1).truncationMode(.middle)
                 if let text { Text(text).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
@@ -452,12 +452,16 @@ final class ConnectionWindow: NSObject, NSWindowDelegate {
             let view = ConnectionView(model: model, sources: model.sources) { [weak self] in self?.window?.close() }
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] in self?.resize($0) }
             let host = NSHostingView(rootView: view)
+            // À mesurer d'abord : sans ces options, la vue n'annonce plus sa taille, et la fenêtre serait mal centrée.
+            let size = host.fittingSize
             host.sizingOptions = []
-            let new = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            let new = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled, .closable], backing: .buffered, defer: false)
             new.contentView = host
             new.title = "Connexion"
             new.titleVisibility = .hidden
             new.titlebarAppearsTransparent = true
+            // macOS 27 donne aux fenêtres un fond blanc, où les cartes blanches disparaîtraient.
+            new.backgroundColor = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .windowBackgroundColor : NSColor(white: 0.957, alpha: 1) }
             new.isReleasedWhenClosed = false
             new.delegate = self
             new.center()
@@ -484,6 +488,8 @@ final class ConnectionWindow: NSObject, NSWindowDelegate {
         if [.gmailDone, .gmailRefused, .messagesTransfer].contains(step), window.isVisible {
             NSApp.activate()
             window.makeKeyAndOrderFront(nil)
+            // macOS peut refuser de quitter le navigateur : la fenêtre passe au moins devant.
+            window.orderFrontRegardless()
         }
     }
 

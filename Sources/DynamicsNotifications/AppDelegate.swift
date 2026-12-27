@@ -21,7 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = panels
         if Demo.isOn {
             return Demo.start(model: model, settings: settings, showSettings: settingsWindow.show) { [self] in
-                connection.go($0)
+                if [.gmailDone, .messagesDone].contains($0) { sources.showExample() }
+                if $0 == .gmailReady { connection.read(Demo.keyFile()) } else { connection.go($0) }
                 connectionWindow.show()
             }
         }

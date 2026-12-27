@@ -135,7 +135,10 @@ for etape in depart gmail-1 gmail-2 gmail-main gmail-fichier gmail-3 gmail-4 gma
   case $etape in depart|gmail-1|gmail-2|gmail-main|gmail-3|messages-2) modes="clair sombre" ;; *) modes=clair ;; esac
   for mode in $modes; do
     open -n "$app" --args --demo --etape $etape --fond "$PWD/Outils/fond.svg" $([ $mode = sombre ] && echo --sombre)
-    sleep 1.5
+    sleep 1.2
+    # Un clic dans la marge gauche rend la fenêtre active : sinon, macOS grise le bouton principal.
+    "$travail/survoler" $((milieu - 235)) 350 clic
+    sleep 0.4
     pgrep -x DynamicsNotifications >/dev/null
     screencapture -x "dist/connexion-$etape-$mode.png"
     fermer

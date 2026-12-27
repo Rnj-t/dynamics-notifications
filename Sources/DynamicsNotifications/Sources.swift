@@ -23,6 +23,9 @@ final class Sources: ObservableObject {
         self.onFailure = onFailure
     }
 
+    /// Pour les captures : tout est connecté, sans rien lire.
+    func showExample() { (gmailState, messagesState, email) = (.watching, .watching, "ton.adresse@gmail.com") }
+
     /// `database` : une autre base que celle de Messages, pour les essais.
     func start(database: URL?) {
         messages = MessagesWatcher(database: database ?? MessagesWatcher.systemDatabase, onState: { [weak self] state in
