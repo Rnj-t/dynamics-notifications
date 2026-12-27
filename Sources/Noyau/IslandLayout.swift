@@ -1,3 +1,6 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 
 /// Où dessiner autour de l'encoche. Coordonnées de macOS : l'origine est en bas à gauche de l'écran.
