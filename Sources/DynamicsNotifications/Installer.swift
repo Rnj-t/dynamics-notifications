@@ -11,7 +11,7 @@ enum Installer {
         return (try? Bundle.main.bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true
     }
 
-    /// Au tour suivant : tant que le démarrage n'est pas fini, macOS ne donne pas le clavier à l'app, et l'alerte resterait grise.
+    /// Au tour suivant : tant que le démarrage n'est pas fini, macOS ne met pas l'app au premier plan.
     static func start() {
         RunLoop.main.perform { MainActor.assumeIsolated { run() } }
     }
@@ -25,6 +25,8 @@ enum Installer {
         }
         alert.addButton(withTitle: "Copier dans Applications")
         alert.addButton(withTitle: "Quitter").keyEquivalent = "\u{1b}"
+        // Une app sans icône dans le Dock reste parfois derrière le Finder : le temps d'installer, c'est une app ordinaire.
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return NSApp.terminate(nil) }
         do {
