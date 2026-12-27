@@ -17,7 +17,8 @@ Ouverte sans avoir été glissée, l'app propose de se copier elle-même dans Ap
 ## Ce que fera la première version
 
 - Repérer un code de connexion dans un message, et ignorer les montants, numéros de commande, codes promo et codes postaux.
-- L'afficher autour de l'encoche, ou dans une pastille sur un écran sans encoche. Pour chaque écran, tu choisis s'il reçoit les codes, et en noir ou en Liquid Glass.
+- L'afficher autour de l'encoche, ou dans une goutte sous la barre des menus sur un écran sans encoche. Pour chaque écran, tu choisis s'il reçoit les codes, et en noir ou en Liquid Glass.
+- Montrer le temps qui reste, puis se réduire à l'expéditeur, au code et au minuteur. Au survol, tous les codes reviennent.
 - Le copier d'un clic, ou dès son arrivée si tu l'actives, en le signalant comme confidentiel aux gestionnaires de presse-papiers.
 
 ## Tes données

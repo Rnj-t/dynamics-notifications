@@ -22,6 +22,13 @@ import Testing
         ("Votre code\u{A0}:\u{A0}482\u{202F}913", "482913"),
         ("Ton code est 48291. Lien : https://exemple.fr/code/999999", "48291"),
         ("Si tu n'as pas demandé ce code, appelle le 01 23 45 67 89. Code : 118822", "118822"),
+        // Majuscules et minuscules mêlées, lettres seules, et quatre chiffres qui ressemblent à une année.
+        ("Pour confirmer ton adresse, saisis ce code de vérification :\n\nqx4TRb\n\nExemple", "qx4TRb"),
+        ("Votre code de connexion est RKZTVD", "RKZTVD"),
+        ("Your sign-in code\n\nBXKQWT\n\nExample", "BXKQWT"),
+        ("Voici ton code de vérification\n\n1987\n\n© 2026 Exemple", "1987"),
+        ("Votre code de vérification est 2031.", "2031"),
+        ("Votre code de vérification est WXYZ12", "WXYZ12"),
     ])
     func trouve(message: String, expected: String) {
         #expect(CodeDetector.detect(in: message)?.value == expected)
@@ -39,6 +46,12 @@ import Testing
         "Lis https://exemple.fr/code/482913",
         "Nouveau code de conduite, version du 12/03/2026",
         "Merci ! © 2026 Exemple. Un code vous sera envoyé.",
+        "Votre code CADEAU22 expire ce soir",
+        "Dernier jour : -20 % avec le code HIVER15. Confirmez votre panier !",
+        "Your code WELCOME10 is waiting. Free shipping today",
+        "Le code source de Example7 est en ligne",
+        "Pour ta sécurité, un code de connexion te sera demandé.\n\nCONTINUER\n\nExemple",
+        "Un code de vérification a été envoyé sur ton iPhone15",
         "",
     ])
     func ignore(message: String) {
@@ -54,6 +67,21 @@ import Testing
     @Test func duree() {
         #expect(CodeDetector.detect(in: "Code : 482913, valable 5 min")?.validMinutes == 5)
         #expect(CodeDetector.detect(in: "Code : 482913")?.validMinutes == nil)
+        #expect(CodeDetector.detect(in: "Code: 482913. It expires in 1 hour.")?.validMinutes == 60)
+        #expect(CodeDetector.detect(in: "Code : 482913, valable pendant une heure")?.validMinutes == 60)
+        #expect(CodeDetector.detect(in: "Code : 482913, demandé vers 1 h 30")?.validMinutes == nil)
+        #expect(CodeDetector.detect(in: "Code: 482913. It expires in 24 hours.")?.validMinutes == nil)
+    }
+
+    @Test func tempsRestant() {
+        let notice = sample("a", minutes: 10)
+        #expect(notice.countdown(at: t0 + 19) == "09:41")
+        #expect(notice.countdown(at: t0) == "10:00")
+        #expect(notice.countdown(at: t0 + 601) == "00:00")
+        #expect(notice.minutesLeft(at: t0 + 19) == 10)
+        #expect(notice.remainingShare(at: t0 + 300) == 0.5)
+        #expect([0, 300, 480].map { notice.pulsePeriod(at: t0 + $0) } == [3, 1.8, 1])
+        #expect(notice.hasKnownExpiry && !sample("b").hasKnownExpiry)
     }
 
     @Test func affichage() {
@@ -123,32 +151,111 @@ private func sample(_ id: String, _ value: String = "482913", at offset: TimeInt
     CodeNotice(id: id, code: DetectedCode(value: value, validMinutes: minutes), sender: "Exemple", source: .messages, receivedAt: t0 + offset)
 }
 
+private extension Island {
+    var notch: Phase { phase(isAttached: true) }
+    var drops: Phase { phase(isAttached: false) }
+}
+
 @Suite struct IslandTests {
     @Test func parcours() {
         var island = Island()
-        #expect(island.phase == .idle)
+        #expect(island.notch == .idle && island.drops == .idle && island.isIdle)
         #expect(island.nextChange == nil)
         let shown = island.receive(sample("a"), now: t0)
         #expect(shown)
-        #expect(island.phase == .expanded([sample("a")]))
+        #expect(island.notch == .expanded([sample("a")], mark: nil))
         #expect(island.nextChange == t0 + 6)
         island.advance(to: t0 + 6)
-        #expect(island.phase == .compact(sample("a")))
+        #expect(island.notch == .compact([sample("a")], isCopied: false))
         #expect(island.nextChange == t0 + 600)
-        let copied = island.copy(id: "a", now: t0 + 10)
+        let copied = island.copy(id: "a", staysOpen: false, now: t0 + 10)
         #expect(copied?.code.value == "482913")
-        #expect(island.phase == .copied(sample("a")))
-        island.advance(to: t0 + 12)
-        #expect(island.phase == .idle)
-        let again = island.receive(sample("a"), now: t0 + 13)
+        #expect(!island.isIdle, "la confirmation reste à montrer")
+        island.advance(to: t0 + 13)
+        #expect(island.notch == .idle && island.isIdle)
+        let again = island.receive(sample("a"), now: t0 + 14)
         #expect(!again, "un code copié ne revient pas")
+    }
+
+    @Test func copieEtapeParEtape() {
+        let a = sample("a", "111111"), b = sample("b", "222222", at: 1)
+        var island = Island()
+        island.receive(a, now: t0)
+        island.receive(b, now: t0 + 1)
+        let start = t0 + 2
+        _ = island.copy(id: "a", staysOpen: false, now: start)
+        let tracing = Island.Phase.expanded([b, a], mark: .init(id: "a", isConfirmed: false))
+        let confirmed = Island.Phase.expanded([b, a], mark: .init(id: "a", isConfirmed: true))
+        let rest = Island.Phase.compact([b], isCopied: false)
+        let steps: [(TimeInterval, notch: Island.Phase, drops: Island.Phase)] = [
+            (0, tracing, tracing), (0.61, confirmed, confirmed), (1.36, .returning(a), confirmed),
+            (1.81, .returning(a), rest), (2.01, .checked(a), rest), (2.71, rest, rest),
+        ]
+        for step in steps {
+            island.advance(to: start + step.0)
+            #expect(island.notch == step.notch, "encoche, \(step.0) s")
+            #expect(island.drops == step.drops, "gouttes, \(step.0) s")
+        }
+    }
+
+    @Test func rappelsPendantUneCopie() {
+        var island = Island()
+        island.receive(sample("a"), now: t0)
+        _ = island.copy(id: "a", staysOpen: false, now: t0)
+        var times: [Double] = []
+        while let next = island.nextChange, times.count < 20 {
+            times.append((next.timeIntervalSince(t0) * 100).rounded() / 100)
+            island.advance(to: next + 0.02)
+        }
+        #expect(times == [0.6, 1.35, 1.8, 2, 2.7])
+        #expect(island.isIdle)
+    }
+
+    @Test func deuxCopiesALaSuite() {
+        let a = sample("a", "111111"), b = sample("b", "222222", at: 1)
+        var island = Island()
+        island.receive(a, now: t0)
+        island.receive(b, now: t0 + 1)
+        island.hover(true, now: t0 + 2)
+        _ = island.copy(id: "b", staysOpen: true, now: t0 + 2)
+        island.advance(to: t0 + 4)
+        #expect(island.drops == .expanded([a], mark: nil), "reste ouvert sous le pointeur")
+        island.hover(false, now: t0 + 5)
+        island.advance(to: t0 + 5.7)
+        #expect(island.drops == .compact([a], isCopied: false))
+        // Un second clic pendant la première copie compte aussi.
+        island = Island()
+        island.receive(a, now: t0)
+        island.receive(b, now: t0 + 1)
+        _ = island.copy(id: "b", staysOpen: true, now: t0 + 2)
+        #expect(island.copy(id: "a", staysOpen: true, now: t0 + 3) == a)
+        #expect(island.drops == .expanded([a], mark: .init(id: "a", isConfirmed: false)))
+        island.advance(to: t0 + 6)
+        #expect(island.isIdle)
+    }
+
+    @Test func copieSansPointeur() {
+        var island = Island()
+        island.receive(sample("a", "111111"), now: t0)
+        island.receive(sample("b", "222222", at: 1), now: t0 + 1)
+        _ = island.copy(id: "b", staysOpen: true, now: t0 + 2)
+        island.advance(to: t0 + 3.9)
+        #expect(island.drops == .compact([sample("a", "111111")], isCopied: false))
+    }
+
+    @Test func codeRecuPendantUneCopie() {
+        var island = Island()
+        island.receive(sample("a", "111111"), now: t0)
+        _ = island.copy(id: "a", staysOpen: false, now: t0 + 1)
+        island.receive(sample("b", "222222", at: 1), now: t0 + 1.5)
+        #expect(island.notch == .expanded([sample("b", "222222", at: 1)], mark: nil))
     }
 
     @Test func expiration() {
         var island = Island()
         island.receive(sample("a", minutes: 1), now: t0)
         island.advance(to: t0 + 60)
-        #expect(island.phase == .idle)
+        #expect(island.notch == .idle)
         let old = island.receive(sample("b", at: -3600), now: t0)
         #expect(!old, "un vieux message, au réveil du Mac")
     }
@@ -158,18 +265,18 @@ private func sample(_ id: String, _ value: String = "482913", at offset: TimeInt
         island.receive(sample("a"), now: t0)
         island.hover(true, now: t0 + 1)
         island.advance(to: t0 + 60)
-        #expect(island.phase == .expanded([sample("a")]), "reste ouvert sous le pointeur")
+        #expect(island.notch == .expanded([sample("a")], mark: nil), "reste ouvert sous le pointeur")
         island.hover(false, now: t0 + 60)
         island.advance(to: t0 + 61)
-        #expect(island.phase == .compact(sample("a")))
+        #expect(island.notch == .compact([sample("a")], isCopied: false))
         island.hover(true, now: t0 + 70)
-        #expect(island.phase == .expanded([sample("a")]))
+        #expect(island.notch == .expanded([sample("a")], mark: nil))
     }
 
     @Test func survolDUneEncocheVide() {
         var island = Island()
         island.hover(true, now: t0)
-        #expect(island.phase == .idle)
+        #expect(island.notch == .idle)
     }
 
     @Test func plusieurs() {
@@ -180,43 +287,52 @@ private func sample(_ id: String, _ value: String = "482913", at offset: TimeInt
         #expect(island.notices.map(\.id) == ["3", "2", "1"])
         island.receive(sample("renvoi", "444444", at: 5), now: t0 + 5)
         #expect(island.notices.map(\.id) == ["renvoi", "2", "1"])
-        island.dismiss(id: "renvoi")
+        _ = island.copy(id: "renvoi", staysOpen: false, now: t0 + 6)
         #expect(island.notices.map(\.id) == ["2", "1"])
     }
 
     @Test func copieAutomatique() {
         var island = Island()
         island.receive(sample("a"), now: t0)
-        island.confirm(id: "a")
-        #expect(island.confirmedID == "a")
-        #expect(island.phase == .expanded([sample("a")]), "le code reste affiché")
+        island.confirm(id: "a", now: t0)
+        #expect(island.notch == .expanded([sample("a")], mark: nil), "le temps de voir le code")
+        island.advance(to: t0 + 0.51)
+        #expect(island.notch == .expanded([sample("a")], mark: .init(id: "a", isConfirmed: false)))
+        island.advance(to: t0 + 1.21)
+        #expect(island.notch == .expanded([sample("a")], mark: .init(id: "a", isConfirmed: true)), "le code reste affiché")
         island.advance(to: t0 + 6)
-        #expect(island.phase == .compact(sample("a")))
+        #expect(island.notch == .compact([sample("a")], isCopied: true))
         island.hover(true, now: t0 + 20)
-        #expect(island.confirmedID == nil, "au survol, on peut le recopier")
+        #expect(island.notch == .expanded([sample("a")], mark: nil), "au survol, on peut le recopier")
+        island.hover(false, now: t0 + 21)
+        island.advance(to: t0 + 22)
+        #expect(island.notch == .compact([sample("a")], isCopied: true), "la coche reste")
     }
 
     @Test func deuxCodesCopiesSeuls() {
+        let a = sample("a", "111111"), b = sample("b", "222222")
         var island = Island()
-        island.receive(sample("a", "111111"), now: t0)
-        island.confirm(id: "a")
-        island.receive(sample("b", "222222"), now: t0 + 1)
-        #expect(island.confirmedID == nil)
-        island.confirm(id: "b")
-        #expect(island.confirmedID == "b", "le dernier reçu")
-        island.confirm(id: "inconnu")
-        #expect(island.confirmedID == "b")
+        island.receive(a, now: t0)
+        island.confirm(id: "a", now: t0)
+        island.receive(b, now: t0 + 1)
+        island.advance(to: t0 + 3)
+        guard case .expanded(_, mark: nil) = island.notch else { return #expect(Bool(false), "le liseré du premier s'arrête") }
+        island.confirm(id: "b", now: t0 + 3)
+        island.confirm(id: "inconnu", now: t0 + 3)
+        island.advance(to: t0 + 5)
+        guard case .expanded(_, mark: let mark) = island.notch else { return #expect(Bool(false)) }
+        #expect(mark == .init(id: "b", isConfirmed: true), "le dernier reçu")
     }
 
     @Test func sourceCoupee() {
         var island = Island()
         island.warn(.gmail, now: t0)
-        #expect(island.phase == .alert(.gmail))
+        #expect(island.notch == .alert(.gmail))
         #expect(island.nextChange == t0 + 6)
         island.receive(sample("a"), now: t0 + 1)
-        #expect(island.phase == .expanded([sample("a")]), "un code passe avant l'alerte")
+        #expect(island.notch == .expanded([sample("a")], mark: nil), "un code passe avant l'alerte")
         island.advance(to: t0 + 7)
-        #expect(island.phase == .compact(sample("a")))
+        #expect(island.notch == .compact([sample("a")], isCopied: false))
         #expect(island.nextChange == t0 + 600, "l'alerte ne revient pas")
     }
 
@@ -225,11 +341,11 @@ private func sample(_ id: String, _ value: String = "482913", at offset: TimeInt
         island.warn(.messages, now: t0)
         island.hover(true, now: t0 + 1)
         island.advance(to: t0 + 60)
-        #expect(island.phase == .alert(.messages))
+        #expect(island.notch == .alert(.messages))
         #expect(island.nextChange == nil)
         island.hover(false, now: t0 + 60)
         island.advance(to: t0 + 61)
-        #expect(island.phase == .idle)
+        #expect(island.notch == .idle)
     }
 }
 
@@ -266,44 +382,55 @@ private func sample(_ id: String, _ value: String = "482913", at offset: TimeInt
                      right: CGRect(x: screen.minX + 825, y: screen.maxY - 32, width: 645, height: 32), topInset: 32)
     }
 
+    private func codes(_ count: Int, _ value: String = "482913") -> [CodeNotice] { (0..<count).map { sample("\($0)", value) } }
+    private func open(_ rows: Int) -> Island.Phase { .expanded(codes(rows), mark: nil) }
+    private func compact(_ count: Int, _ value: String = "482913") -> Island.Phase { .compact(codes(count, value), isCopied: false) }
+
     @Test func encoche() {
         let layout = notched(screen)
         #expect(layout.notch == CGRect(x: 645, y: 924, width: 180, height: 32))
-        #expect(layout.frame(.hidden, .dark) == layout.notch)
-        #expect(layout.frame(.compact, .dark) == CGRect(x: 569, y: 924, width: 332, height: 32))
-        #expect(layout.frame(.open(rows: 1), .dark) == CGRect(x: 555, y: 858, width: 360, height: 98))
-        #expect(layout.frame(.open(rows: 2), .dark).height == 156)
-        #expect(layout.isAttached(.open(rows: 1), .dark))
+        #expect(layout.isAttached(.dark))
+        #expect(layout.frame(.idle, .dark) == layout.notch)
+        #expect(layout.frame(compact(1), .dark) == CGRect(x: 520, y: 924, width: 430, height: 32))
+        #expect(layout.frame(compact(1, "48291377"), .dark).width == 458, "un code long ne passe pas sous la caméra")
+        #expect(layout.frame(.returning(sample("a")), .dark) == layout.frame(compact(1), .dark))
+        #expect(layout.frame(.checked(sample("a")), .dark) == CGRect(x: 603, y: 924, width: 264, height: 32))
+        #expect(layout.frame(open(1), .dark) == CGRect(x: 555, y: 862, width: 360, height: 94))
+        #expect(layout.frame(open(2), .dark).height == 160)
+        #expect(layout.frame(open(3), .dark).height == 226)
+        #expect(layout.frame(.alert(.gmail), .dark) == layout.frame(open(1), .dark))
     }
 
     @Test func encocheEnVerre() {
         let layout = notched(screen)
-        let open = layout.frame(.open(rows: 1), .glass)
-        #expect(open.size == CGSize(width: 360, height: 76))
-        #expect(open.maxY == 918, "sous l'encoche, qui ne doit rien masquer")
-        #expect(!layout.isAttached(.open(rows: 1), .glass))
-        #expect(layout.isAttached(.compact, .glass))
+        #expect(!layout.isAttached(.glass))
+        let frame = layout.frame(open(1), .glass)
+        #expect(frame.size == CGSize(width: 304, height: 60))
+        #expect(frame.maxY == 912, "sous l'encoche, qui ne doit rien masquer")
     }
 
     @Test func grandeEncoche() {
-        // En « Texte plus grand », l'encoche occupe plus de points : la durée doit rester lisible à côté.
+        // En « Texte plus grand », l'encoche occupe plus de points : le titre doit rester lisible à côté.
         let layout = IslandLayout(screen: CGRect(x: 0, y: 0, width: 1024, height: 665), left: CGRect(x: 0, y: 627, width: 390, height: 38),
                                   right: CGRect(x: 634, y: 627, width: 390, height: 38), topInset: 38)
-        #expect(layout.frame(.open(rows: 1), .dark).width == 424)
+        #expect(layout.frame(open(1), .dark).width == 424)
     }
 
     @Test func deuxiemeEcranAGauche() {
         let layout = notched(screen.offsetBy(dx: -1470, dy: 200))
-        #expect(layout.frame(.open(rows: 1), .dark).midX == -735)
-        #expect(layout.frame(.open(rows: 1), .dark).maxY == 1156)
+        #expect(layout.frame(open(1), .dark).midX == -735)
+        #expect(layout.frame(open(1), .dark).maxY == 1156)
     }
 
     @Test func sansEncoche() {
-        let layout = IslandLayout(screen: CGRect(x: 0, y: 0, width: 1920, height: 1080), left: nil, right: nil, topInset: 0)
+        let layout = IslandLayout(screen: CGRect(x: 0, y: 0, width: 1920, height: 1080), left: nil, right: nil, topInset: 0, menuBar: 24)
         #expect(layout.notch == nil)
         for style in IslandStyle.allCases {
-            #expect(layout.frame(.open(rows: 1), style) == CGRect(x: 780, y: 998, width: 360, height: 76))
-            #expect(layout.frame(.compact, style) == CGRect(x: 886, y: 1042, width: 148, height: 32))
+            #expect(layout.frame(open(1), style) == CGRect(x: 808, y: 984, width: 304, height: 60))
+            #expect((1...3).map { layout.frame(open($0), style).height } == [60, 128, 196])
+            #expect(layout.frame(compact(1), style) == CGRect(x: 863, y: 1008, width: 194, height: 36))
+            #expect(layout.frame(compact(2), style).width == 220)
+            #expect(layout.frame(compact(2, "48291377"), style).width == 260)
         }
     }
 }

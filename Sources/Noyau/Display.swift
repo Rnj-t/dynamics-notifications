@@ -1,6 +1,6 @@
 /// Comment le code est dessiné sur un écran.
 public enum IslandStyle: String, Codable, Sendable, CaseIterable {
-    /// Noir : autour de l'encoche, ou en pastille.
+    /// Noir : autour de l'encoche, ou en gouttes.
     case dark
     /// Le Liquid Glass de macOS.
     case glass

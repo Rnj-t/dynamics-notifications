@@ -15,6 +15,10 @@ swiftc -O Outils/survoler.swift -o "$travail/survoler"
 sleep 1
 largeur=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.mainScreen.frame.size.width')
 milieu=$((largeur / 2))
+barre=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); const e = $.NSScreen.mainScreen, v = e.visibleFrame; Math.round(e.frame.size.height - v.origin.y - v.size.height)')
+# La première goutte : douze points sous la barre des menus, et soixante de haut.
+goutte=$((barre + 12 + 30))
+bouton=$((milieu + 105))
 
 capturer() { # nom, puis options de la démonstration
   local nom=$1; shift
@@ -22,7 +26,7 @@ capturer() { # nom, puis options de la démonstration
   open -n "$app" --args --demo --fond "$PWD/Outils/fond.svg" "$@"
   sleep 2.5
   pgrep -x DynamicNotifications >/dev/null
-  screencapture -x -R "$((milieu - 300)),0,600,240" "dist/$nom.png"
+  screencapture -x -R "$((milieu - 300)),0,600,300" "dist/$nom.png"
   fermer
 }
 
@@ -54,21 +58,39 @@ sms 482911
 sleep 1.5
 screencapture -x -R "$((milieu - 300)),0,600,240" dist/arrivee.png
 [ "$(pbpaste)" = rien ] # Rien n'est copié sans qu'on l'ait demandé.
-# Au centre du bouton « Copier » du panneau.
-"$travail/survoler" $((milieu + 135)) 44 clic
+"$travail/survoler" $bouton $goutte clic
 attendre 482911
-sleep 0.4
+sleep 0.6
 screencapture -x -R "$((milieu - 300)),0,600,240" dist/apres-clic.png
 
 echo "— Au survol, le panneau réduit se rouvre"
 "$travail/survoler" 20 500
 sms 482922
 sleep 8
-"$travail/survoler" $milieu 20
+screencapture -x -R "$((milieu - 300)),0,600,240" dist/avant-survol.png
+"$travail/survoler" $milieu $((barre + 12 + 18))
 sleep 1
 screencapture -x -R "$((milieu - 300)),0,600,240" dist/survol.png
-"$travail/survoler" $((milieu + 135)) 44 clic
+"$travail/survoler" $bouton $goutte clic
 attendre 482922
+fermer
+
+echo "— Deux codes copiés à la suite"
+"$travail/survoler" 20 500
+open "$app" --args --base "$base"
+sleep 3
+sms 482944
+sleep 1.2
+sms 482955
+sleep 1.5
+"$travail/survoler" $bouton $goutte clic
+attendre 482955
+sleep 2.2
+screencapture -x -R "$((milieu - 300)),0,600,240" dist/apres-premiere-copie.png
+"$travail/survoler" $bouton $goutte clic
+attendre 482944
+sleep 3
+screencapture -x -R "$((milieu - 300)),0,600,240" dist/apres-deux-copies.png
 fermer
 
 echo "— Copie automatique"
@@ -107,12 +129,28 @@ capturer verre-opaque --etape sms --verre
 defaults write com.apple.universalaccess reduceTransparency -bool false || echo "Réglage refusé : le verre restera opaque"
 sleep 1
 transparence
+echo "— Autour de l'encoche : copier, puis rouvrir au survol"
+"$travail/survoler" 20 500
+open -n "$app" --args --demo --encoche --etape joue --fond "$PWD/Outils/fond.svg"
+sleep 2.5
+"$travail/survoler" $((milieu + 135)) 58 clic
+for image in $(seq -w 1 24); do screencapture -x -R "$((milieu - 300)),0,600,200" "dist/film-$image.png"; done
+attendre 482913
+"$travail/survoler" $milieu 100
+"$travail/survoler" $((milieu + 120)) 16
+sleep 1
+"$travail/survoler" $((milieu + 135)) 58 clic
+attendre 730164
+sleep 3.5
+screencapture -x -R "$((milieu - 300)),0,600,200" dist/film-fin.png
+fermer
 capturer encoche-sms --encoche --etape sms
 capturer encoche-mail --encoche --etape mail
 capturer encoche-deux --encoche --etape deux
 capturer encoche-auto --encoche --etape auto
-capturer encoche-reduit --encoche --etape reduit
-capturer encoche-copie --encoche --etape copie
+capturer encoche-trois --encoche --etape trois
+capturer encoche-sans-duree --encoche --etape sans-duree
+for etape in reduit reduit-deux reduit-long reduit-sans-duree reduit-copie copie retour coche; do capturer encoche-$etape --encoche --etape $etape; done
 capturer encoche-panne --encoche --etape panne
 capturer encoche-verre --encoche --etape sms --verre
 capturer encoche-verre-reduit --encoche --etape reduit --verre
@@ -121,9 +159,14 @@ capturer verre-sms --etape sms --verre
 capturer verre-sms-sombre --etape sms --verre --sombre
 capturer verre-deux --etape deux --verre
 capturer verre-auto --etape auto --verre
-capturer verre-reduit --etape reduit --verre
-capturer verre-reduit-sombre --etape reduit --verre --sombre
-capturer noir-sms --etape sms --noir
+capturer verre-trois --etape trois --verre
+capturer verre-deux-sombre --etape deux --verre --sombre
+capturer verre-copie-sombre --etape copie --verre --sombre
+capturer verre-sans-duree --etape sans-duree --verre
+capturer verre-panne --etape panne --verre
+for etape in reduit reduit-deux reduit-long reduit-sans-duree reduit-copie; do capturer verre-$etape --etape $etape --verre; done
+capturer verre-reduit-deux-sombre --etape reduit-deux --verre --sombre
+for etape in sms trois copie reduit-deux; do capturer noir-$etape --etape $etape --noir; done
 for mode in clair sombre; do
   open -n "$app" --args --demo --encoche --etape reglages --fond "$PWD/Outils/fond.svg" $([ $mode = sombre ] && echo --sombre)
   sleep 3
