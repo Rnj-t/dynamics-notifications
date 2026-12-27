@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - run: swift test
   app:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 20
     env:
       NUMERO: ${{ github.run_number }}

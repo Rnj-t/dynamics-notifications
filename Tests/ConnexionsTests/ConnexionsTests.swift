@@ -22,6 +22,8 @@ private final class FakeGmail {
     private(set) var logins = 0
     private(set) var commands: [String] = []
     var refusesLogin = false
+    /// Un mail qui arrive pendant la lecture d'un autre.
+    var arrivesDuringFetch: String?
     private var idling: [ObjectIdentifier: (connection: NWConnection, tag: String)] = [:]
     private var open: [NWConnection] = []
     private var buffers: [ObjectIdentifier: String] = [:]
@@ -110,6 +112,11 @@ private final class FakeGmail {
                 let head = "* \(index + 1) FETCH (UID \(mail.uid) INTERNALDATE \"\(formatter.string(from: mail.date))\""
                 send(command.contains("BODY") ? "\(head) BODY[]<0> {\(mail.content.utf8.count)}\r\n\(mail.content))" : "\(head))", to: connection)
             }
+            if command.contains("BODY"), let content = arrivesDuringFetch {
+                arrivesDuringFetch = nil
+                add(content, silently: true)
+                send("* \(mails.count) EXISTS", to: connection)
+            }
             send("\(tag) OK Success", to: connection)
         }
     }
@@ -143,6 +150,18 @@ private func mail(_ code: Int) -> String { "From: Exemple <a@exemple.fr>\r\nSubj
         #expect(received.arrivals.first?.notice.sender == "Exemple")
         #expect(await wait { gmail.idleCount == 1 }, "l'attente reprend")
         #expect(gmail.commands.allSatisfy { !$0.contains("SELECT") && !$0.contains("STORE") && !$0.contains("BODY[]") })
+        watcher.stop()
+        gmail.stop()
+    }
+
+    @Test func arriveePendantUneLecture() async throws {
+        let gmail = try FakeGmail(), received = Received()
+        let watcher = watcher(await gmail.start(), received)
+        watcher.start()
+        #expect(await wait { gmail.idleCount == 1 })
+        gmail.arrivesDuringFetch = mail(222_222)
+        gmail.add(mail(111_111))
+        #expect(await wait { received.values == ["111111", "222222"] }, "sans attendre la vérification suivante")
         watcher.stop()
         gmail.stop()
     }

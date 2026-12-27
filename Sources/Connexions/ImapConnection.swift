@@ -31,6 +31,8 @@ final class ImapConnection {
     private var failure: Error?
     private var commands = 0
     private var isIdling = false
+    /// Une arrivée annoncée pendant une autre commande : Gmail ne la répétera pas pendant l'attente.
+    private var missedSignal: Date?
     private(set) var uidValidity: UInt32 = 0
     private(set) var uidNext: UInt32 = 0
 
@@ -78,10 +80,12 @@ final class ImapConnection {
 
     func command(_ text: String) async throws -> [ImapResponse] {
         let tag = nextTag()
+        missedSignal = nil
         send("\(tag) \(text)")
         var result: [ImapResponse] = []
         while true {
             let response = try await next(within: 30)
+            if response.exists != nil { missedSignal = Date() }
             guard let status = response.status(of: tag) else { result.append(response); continue }
             guard status == "OK" else { throw ConnectionError.refused(response.text) }
             return result
@@ -90,6 +94,10 @@ final class ImapConnection {
 
     /// Attend une arrivée. Rend l'heure du signal, ou `nil` si rien n'est venu pendant `limit` secondes.
     func idle(atMost limit: TimeInterval) async throws -> Date? {
+        if let missedSignal {
+            self.missedSignal = nil
+            return missedSignal
+        }
         let tag = nextTag()
         var signal: Date?
         send("\(tag) IDLE")
