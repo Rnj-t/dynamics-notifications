@@ -428,9 +428,9 @@ private extension Island {
         for style in IslandStyle.allCases {
             #expect(layout.frame(open(1), style) == CGRect(x: 808, y: 984, width: 304, height: 60))
             #expect((1...3).map { layout.frame(open($0), style).height } == [60, 128, 196])
-            #expect(layout.frame(compact(1), style) == CGRect(x: 863, y: 1008, width: 194, height: 36))
-            #expect(layout.frame(compact(2), style).width == 220)
-            #expect(layout.frame(compact(2, "48291377"), style).width == 260)
+            #expect(layout.frame(compact(1), style) == CGRect(x: 859, y: 1008, width: 202, height: 36))
+            #expect(layout.frame(compact(2), style).width == 228)
+            #expect(layout.frame(compact(2, "48291377"), style).width == 268)
         }
     }
 }

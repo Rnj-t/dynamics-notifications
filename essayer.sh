@@ -129,13 +129,21 @@ capturer verre-opaque --etape sms --verre
 defaults write com.apple.universalaccess reduceTransparency -bool false || echo "Réglage refusé : le verre restera opaque"
 sleep 1
 transparence
+# Elle réduit aussi les animations : les rétablir pour les filmer.
+mouvement() { osascript -l JavaScript -e 'ObjC.import("AppKit"); "Animations réduites : " + $.NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion'; }
+mouvement
+defaults write com.apple.universalaccess reduceMotion -bool false || echo "Réglage refusé : rien ne sera animé"
+sleep 1
+mouvement
+filmer() { screencapture -v -V 6 -x -R "$((milieu - 300)),0,600,300" "dist/$1.mov" & film=$!; sleep 1.5; }
 echo "— Autour de l'encoche : copier, puis rouvrir au survol"
 "$travail/survoler" 20 500
 open -n "$app" --args --demo --encoche --etape joue --fond "$PWD/Outils/fond.svg"
 sleep 2.5
+filmer film-encoche
 "$travail/survoler" $((milieu + 135)) 58 clic
-for image in $(seq -w 1 24); do screencapture -x -R "$((milieu - 300)),0,600,200" "dist/film-$image.png"; done
 attendre 482913
+wait $film
 "$travail/survoler" $milieu 100
 "$travail/survoler" $((milieu + 120)) 16
 sleep 1
@@ -143,6 +151,15 @@ sleep 1
 attendre 730164
 sleep 3.5
 screencapture -x -R "$((milieu - 300)),0,600,200" dist/film-fin.png
+fermer
+echo "— Gouttes : copier, puis laisser la suivante remonter"
+"$travail/survoler" 20 500
+open -n "$app" --args --demo --noir --etape joue --fond "$PWD/Outils/fond.svg"
+sleep 2.5
+filmer film-gouttes
+"$travail/survoler" $bouton $goutte clic
+attendre 482913
+wait $film
 fermer
 capturer encoche-sms --encoche --etape sms
 capturer encoche-mail --encoche --etape mail

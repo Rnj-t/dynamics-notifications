@@ -27,7 +27,7 @@ public struct IslandLayout: Equatable, Sendable {
         public static let drop = CGSize(width: 304, height: 60)
         public static let dropSpacing: CGFloat = 8
         public static let alertWidth: CGFloat = 360
-        public static let smallDrop = CGSize(width: 194, height: 36)
+        public static let smallDrop = CGSize(width: 202, height: 36)
         /// La place de « +1 », puis celle d'un code long.
         public static let count: CGFloat = 26, longCode: CGFloat = 40
         static let gap: CGFloat = 12

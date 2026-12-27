@@ -176,7 +176,7 @@ private struct NotchIsland: View {
             if place != .checked {
                 let width: CGFloat = row == nil ? 110 : right - left - 48 - 90
                 let isTrailing = place == .compact
-                Text(notice.code.display).codeFont(size: row == nil ? 14 : 26, weight: row == nil ? .semibold : .bold)
+                Text(notice.code.display).codeFont(size: row == nil ? 14 : 26, weight: row == nil ? .semibold : .bold).foregroundStyle(.white)
                     .accessibilityLabel(notice.code.spelled)
                     .place(CGRect(x: isTrailing ? right - width : left + (row == nil ? 28 : 48), y: row == nil ? 0 : top + 16, width: width, height: row == nil ? rect.height : 28),
                            isTrailing ? .trailing : .leading)
@@ -236,7 +236,7 @@ private struct Drops: View {
                         .offset(x: rect.minX, y: rect.minY + CGFloat(index) * (Metric.drop.height + Metric.dropSpacing))
                 }
             }
-            .transition(.asymmetric(insertion: .fade(in: 0.2, out: 0), removal: .offset(y: -12).combined(with: .opacity).animation(.linear(duration: 0.12))))
+            .transition(.drop)
             if case .alert(let source) = phase {
                 AlertRow(source: source, style: style) { model.repair(source) }
                     .padding(.leading, 12).padding(.trailing, 16)
@@ -255,6 +255,9 @@ private struct Drop: View {
         let isCopied: Bool
     }
 
+    /// Un arrondi régulier : le liseré, tracé à l'intérieur, le suit exactement.
+    static let shape = Capsule(style: .circular)
+
     let notice: CodeNotice
     /// `nil` : la grande goutte.
     let compact: Compact?
@@ -268,7 +271,7 @@ private struct Drop: View {
         let isSmall = compact != nil, icon: CGFloat = isSmall ? 20 : 28
         ZStack(alignment: .topLeading) {
             if !isSmall {
-                Color.clear.contentShape(Capsule()).onTapGesture { if mark == nil { copy() } }.accessibilityHidden(true)
+                Color.clear.contentShape(Drop.shape).onTapGesture { if mark == nil { copy() } }.accessibilityHidden(true)
                 Ring(notice: notice, beats: mark == nil).place(CGRect(x: 9, y: 9, width: 42, height: 42)).transition(.fade(in: 0.2, after: 0.1, out: 0.1))
                 Sender(notice: notice).place(CGRect(x: 60, y: 9, width: 148, height: 16), .leading).transition(.fade(in: 0.2, out: 0.08))
                 CopyButton(notice: notice, isLatest: isLatest, isConfirmed: mark?.isConfirmed == true, height: 28, style: style, action: copy)
@@ -279,7 +282,7 @@ private struct Drop: View {
                 .clipShape(.rect(cornerRadius: isSmall ? 5 : 14, style: .continuous))
                 .place(CGRect(x: isSmall ? 8 : 16, y: isSmall ? 8 : 16, width: icon, height: icon))
             let width: CGFloat = isSmall ? 110 : 146
-            Text(notice.code.display).codeFont(size: isSmall ? 14 : 24, weight: isSmall ? .semibold : .bold)
+            Text(notice.code.display).codeFont(size: isSmall ? 14 : 24, weight: isSmall ? .semibold : .bold).foregroundStyle(style == .dark ? Color.white : .primary)
                 .accessibilityLabel(notice.code.spelled)
                 .place(CGRect(x: isSmall ? size.width - 14 - (compact?.others ?? 0 > 0 ? Metric.count : 0) - width : 60, y: isSmall ? 0 : 26, width: width, height: isSmall ? size.height : 28),
                        isSmall ? .trailing : .leading)
@@ -295,7 +298,7 @@ private struct Drop: View {
                 }
             }
             if let mark {
-                Outline(duration: 0.6, bounds: CGRect(origin: .zero, size: size)) { Capsule().inset(by: 1.25).stroke(Palette.green(style), lineWidth: 2.5) }
+                Outline(duration: 0.6, bounds: CGRect(origin: .zero, size: size)) { Drop.shape.inset(by: 1.25).stroke(Palette.green(style), lineWidth: 2.5) }
                     .id(mark.id)
                     .transition(.fade(in: 0, out: 0.08))
             }
@@ -310,10 +313,10 @@ private struct DropSurface: ViewModifier {
 
     @ViewBuilder func body(content: Content) -> some View {
         if style == .glass {
-            content.clipShape(Capsule()).glassEffect(.regular, in: Capsule())
+            content.clipShape(Drop.shape).glassEffect(.regular, in: Drop.shape)
         } else {
-            content.clipShape(Capsule())
-                .background { Capsule().fill(.black).shadow(color: .black.opacity(0.32), radius: 14, y: 8) }
+            content.clipShape(Drop.shape)
+                .background { Drop.shape.fill(.black).shadow(color: .black.opacity(0.32), radius: 14, y: 8) }
                 .environment(\.colorScheme, .dark)
         }
     }
@@ -431,7 +434,7 @@ private struct SmallSender: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                Text(notice.sender).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                Text(notice.sender).font(.system(size: 11, weight: .semibold)).lineLimit(1).foregroundStyle(style == .dark ? Color.white : .primary)
                 if !notice.hasKnownExpiry { check }
             }
             .frame(height: 13)
@@ -517,7 +520,7 @@ private struct IslandButton: ButtonStyle {
         configuration.label
             .font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize()
             .foregroundStyle(ink)
-            .padding(.horizontal, height > 28 ? 14 : 12)
+            .padding(.horizontal, height > 28 ? 14 : kind == .done ? 9 : 12)
             .frame(height: height)
             .background(fill, in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
@@ -585,8 +588,16 @@ private extension View {
 }
 
 private extension AnyTransition {
+    /// Une goutte copiée s'en va vers le haut.
+    static var drop: AnyTransition {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .identity }
+        return .asymmetric(insertion: .fade(in: 0.2, out: 0), removal: .offset(y: -12).combined(with: .opacity).animation(.linear(duration: 0.12)))
+    }
+
     static func fade(in duration: Double, after delay: Double = 0, out: Double) -> AnyTransition {
-        .asymmetric(insertion: .opacity.animation(.linear(duration: duration).delay(delay)), removal: .opacity.animation(.linear(duration: out)))
+        // Sinon, l'ancien contenu s'efface par-dessus un dessin déjà changé.
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .identity }
+        return .asymmetric(insertion: .opacity.animation(.linear(duration: duration).delay(delay)), removal: .opacity.animation(.linear(duration: out)))
     }
 }
 
