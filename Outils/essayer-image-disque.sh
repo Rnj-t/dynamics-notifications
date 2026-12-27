@@ -19,6 +19,10 @@ tourne() { ps -axww -o command= | programme="$1/Contents/MacOS/DynamicsNotificat
 swift Outils/ecran.swift >/dev/null
 swiftc -O Outils/glisser.swift -o "$travail/glisser"
 swiftc -O Outils/entree.swift -o "$travail/entree"
+swiftc -O Outils/survoler.swift -o "$travail/survoler"
+milieu=$(($(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.mainScreen.frame.size.width') / 2))
+# Lancée par un script, l'app n'a pas le clavier : un clic sur le texte de l'alerte le lui donne, puis Entrée choisit le bouton principal.
+accepter() { "$travail/survoler" "$milieu" 285 clic; sleep 0.5; "$travail/entree"; }
 
 echo "— Contenu"
 hdiutil attach "$image" -noautoopen >/dev/null
@@ -51,7 +55,7 @@ open "$volume/$nom.app"
 patienter "l'app de l'image ne démarre pas" tourne "$volume/$nom.app"
 sleep 2
 screencapture -x dist/image-proposition.png
-"$travail/entree"
+accepter
 patienter "l'app ne s'est pas installée" tourne "$installee"
 sleep 1
 if tourne "$volume/$nom.app"; then echouer "l'app de l'image tourne encore"; fi
@@ -64,7 +68,7 @@ open -n "$volume/$nom.app"
 patienter "l'app de l'image ne démarre pas" tourne "$volume/$nom.app"
 sleep 2
 screencapture -x dist/image-remplacer.png
-"$travail/entree"
+accepter
 patienter "l'ancienne version est toujours là" test ! -e "$installee/Contents/Resources/ancienne"
 patienter "la nouvelle version ne démarre pas" tourne "$installee"
 codesign --verify --strict "$installee"

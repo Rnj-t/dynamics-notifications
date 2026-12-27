@@ -470,6 +470,8 @@ final class ConnectionWindow: NSObject, NSWindowDelegate {
         follow(model.step)
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
+        // Au premier lancement, le Finder garde parfois la main : la fenêtre s'ouvrirait derrière la sienne.
+        window?.orderFrontRegardless()
     }
 
     /// Le haut de la fenêtre ne bouge pas d'une étape à l'autre.
