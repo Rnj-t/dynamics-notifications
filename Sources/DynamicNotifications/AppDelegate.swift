@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var item: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if !Demo.isOn, Installer.isNeeded { return Installer.start() }
         // Deux copies montreraient chaque code deux fois.
         if let id = Bundle.main.bundleIdentifier, NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 { return NSApp.terminate(nil) }
         installMenus()
@@ -48,14 +49,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let app = NSMenu()
         app.addItem(withTitle: "Réglages…", action: #selector(showSettings), keyEquivalent: ",").target = self
         app.addItem(withTitle: "Fermer", action: #selector(NSWindow.performClose), keyEquivalent: "w")
-        app.addItem(withTitle: "Quitter Dynamics Notifications", action: #selector(NSApplication.terminate), keyEquivalent: "q")
+        app.addItem(withTitle: "Quitter Dynamic Notifications", action: #selector(NSApplication.terminate), keyEquivalent: "q")
         let main = NSMenu()
         main.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = app
         main.addItem(withTitle: "Édition", action: nil, keyEquivalent: "").submenu = edit
         NSApp.mainMenu = main
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "ellipsis.rectangle", accessibilityDescription: "Dynamics Notifications")
+        item.button?.image = NSImage(systemSymbolName: "ellipsis.rectangle", accessibilityDescription: "Dynamic Notifications")
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.delegate = self

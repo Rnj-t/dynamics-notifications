@@ -1,14 +1,14 @@
 #!/bin/bash
-# Compile l'app et prépare « dist/Dynamics Notifications.app ».
+# Compile l'app et prépare « dist/Dynamic Notifications.app ».
 set -euo pipefail
 cd "$(dirname "$0")"
-app="dist/Dynamics Notifications.app"
-binaire="$app/Contents/MacOS/DynamicsNotifications"
+app="dist/Dynamic Notifications.app"
+binaire="$app/Contents/MacOS/DynamicNotifications"
 
-swift build -c release --arch arm64 --product DynamicsNotifications
+swift build -c release --arch arm64 --product DynamicNotifications
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$(swift build -c release --arch arm64 --show-bin-path)/DynamicsNotifications" "$app/Contents/MacOS/"
+cp "$(swift build -c release --arch arm64 --show-bin-path)/DynamicNotifications" "$app/Contents/MacOS/"
 cp Ressources/Info.plist "$app/Contents/"
 cp Ressources/Gmail.png "$app/Contents/Resources/"
 # « swift build » de Xcode 27 inscrit la version minimale de macOS à la place de celle du SDK, et macOS donnerait à l'app

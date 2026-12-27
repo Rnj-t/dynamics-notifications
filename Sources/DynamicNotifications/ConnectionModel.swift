@@ -178,10 +178,7 @@ final class ConnectionModel: ObservableObject {
     /// macOS n'applique parfois l'accès qu'à une app relancée.
     func relaunch() {
         store.set(true, forKey: Self.pending)
-        let process = Process()
-        process.executableURL = URL(filePath: "/bin/sh")
-        process.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$2\"", "sh", "\(getpid())", Bundle.main.bundlePath]
-        if (try? process.run()) != nil { NSApp.terminate(nil) }
+        try? Relaunch.afterQuitting(Bundle.main.bundlePath)
     }
 
     private func follow(_ state: MessagesWatcher.State) {

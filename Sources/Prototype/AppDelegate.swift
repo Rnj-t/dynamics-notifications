@@ -5,7 +5,7 @@ import Noyau
 /// L'app de mesure : un menu, des notifications standard et un fichier de mesures. L'encoche viendra dans la vraie app.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private static let service = "app.dynamicsnotifications.prototype.gmail"
+    private static let service = "app.dynamicnotifications.prototype.gmail"
 
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let notifier = Notifier()

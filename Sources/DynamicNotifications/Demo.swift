@@ -11,7 +11,7 @@ enum Demo {
     private static var windows: [NSWindow] = []
 
     static var store: UserDefaults {
-        let name = "app.dynamicsnotifications.demo"
+        let name = "app.dynamicnotifications.demo"
         UserDefaults().removePersistentDomain(forName: name)
         return UserDefaults(suiteName: name)!
     }

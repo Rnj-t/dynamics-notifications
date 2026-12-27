@@ -4,7 +4,7 @@ import Noyau
 /// Les temps mesurés, dans un fichier lisible par un tableur.
 @MainActor
 final class MeasureLog {
-    static let standard = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Logs/Dynamics Notifications/mesures.csv")
+    static let standard = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Logs/Dynamic Notifications/mesures.csv")
 
     let url: URL
     private(set) var measures: [Measure] = []
