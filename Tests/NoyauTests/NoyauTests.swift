@@ -1,0 +1,213 @@
+import Foundation
+import Testing
+@testable import Noyau
+
+@Suite struct DetectionTests {
+    @Test(arguments: [
+        ("Votre code de vérification est 482913. Il expire dans 10 minutes.", "482913"),
+        ("Your verification code is: 482 913", "482913"),
+        ("G-482913 is your Google verification code.", "482913"),
+        ("482913 est votre code de connexion Doctolib.", "482913"),
+        ("Bonjour,\n\nVoici ton code à usage unique :\n\n  4821  \n\nNe le partage pas.\n© 2026 Exemple SAS, 75011 Paris", "4821"),
+        ("Paiement de 1234 € chez EXEMPLE. Code : 567890. Ne le donnez à personne.", "567890"),
+        ("Carte se terminant par 4417 : votre code est 902144", "902144"),
+        ("Ihr Bestätigungscode lautet 73920418", "73920418"),
+        ("Your login code: ABC-123", "ABC-123"),
+        ("Votre code est X7K2P9", "X7K2P9"),
+        ("Code 482913. STOP au 36179", "482913"),
+        ("Votre code : 2026", "2026"),
+        ("Votre code\u{A0}:\u{A0}482\u{202F}913", "482913"),
+        ("Ton code est 48291. Lien : https://exemple.fr/code/999999", "48291"),
+        ("Si tu n'as pas demandé ce code, appelle le 01 23 45 67 89. Code : 118822", "118822"),
+    ])
+    func trouve(message: String, expected: String) {
+        #expect(CodeDetector.detect(in: message)?.value == expected)
+    }
+
+    @Test(arguments: [
+        "On se voit à 1830 devant le 4500 ?",
+        "Votre commande 48291377 est expédiée.",
+        "Profitez de -20 % avec le code promo ETE2026 !",
+        "Use promo code SAVE2026 at checkout",
+        "Code postal 75011, 3e étage",
+        "Le code de la porte a changé, je t'appelle au 06 12 34 56 78",
+        "Your code review for order 482913 is ready",
+        "Virement de 1 234 567 € reçu, code en pièce jointe",
+        "Lis https://exemple.fr/code/482913",
+        "Nouveau code de conduite, version du 12/03/2026",
+        "Merci ! © 2026 Exemple. Un code vous sera envoyé.",
+        "",
+    ])
+    func ignore(message: String) {
+        #expect(CodeDetector.detect(in: message)?.value == nil)
+    }
+
+    @Test func codeLieAUnSite() {
+        let code = CodeDetector.detect(in: "Votre code Exemple est 482913.\n\n@Exemple.fr #482913")
+        #expect(code?.value == "482913")
+        #expect(code?.domain == "exemple.fr")
+    }
+
+    @Test func duree() {
+        #expect(CodeDetector.detect(in: "Code : 482913, valable 5 min")?.validMinutes == 5)
+        #expect(CodeDetector.detect(in: "Code : 482913")?.validMinutes == nil)
+    }
+
+    @Test func affichage() {
+        #expect(DetectedCode(value: "482913").display == "482 913")
+        #expect(DetectedCode(value: "48291377").display == "4829 1377")
+        #expect(DetectedCode(value: "4821").display == "4821")
+        #expect(DetectedCode(value: "ABC123").display == "ABC123")
+    }
+
+    @Test func jamaisDansLeJournal() {
+        let notice = sample("a")
+        var written = "\(notice) \(notice.code) \(String(reflecting: notice))"
+        dump(notice, to: &written)
+        #expect(!written.contains("482913"))
+    }
+
+    @Test func longMessage() {
+        let start = Date()
+        _ = CodeDetector.detect(in: String(repeating: "code 1234 5678 commande 99 ", count: 50_000))
+        #expect(Date().timeIntervalSince(start) < 5)
+    }
+}
+
+@Suite struct MessagesTests {
+    /// Une archive comme celles de Messages, reconstituée : l'en-tête, la classe, la longueur, le texte, puis la suite.
+    private func archive(_ text: String, length: [UInt8]? = nil) -> Data {
+        let utf8 = Array(text.utf8)
+        let size: [UInt8] = length ?? (utf8.count < 0x80 ? [UInt8(utf8.count)] : [0x81, UInt8(utf8.count & 0xFF), UInt8(utf8.count >> 8)])
+        var bytes: [UInt8] = [0x04, 0x0B]
+        bytes += Array("streamtyped".utf8) + [0x81, 0xE8, 0x03, 0x84, 0x01, 0x40, 0x84, 0x84, 0x84, 0x12]
+        bytes += Array("NSAttributedString".utf8) + [0x00, 0x84, 0x84, 0x08]
+        bytes += Array("NSObject".utf8) + [0x00, 0x85, 0x92, 0x84, 0x84, 0x84, 0x08]
+        bytes += Array("NSString".utf8) + [0x01, 0x94, 0x84, 0x01, 0x2B]
+        bytes += size
+        bytes += utf8
+        bytes += [0x86, 0x84, 0x02, 0x69, 0x49]
+        return Data(bytes)
+    }
+
+    @Test func archives() {
+        #expect(MessageRecord.text(plain: nil, attributedBody: archive("Code : 482913 é")) == "Code : 482913 é")
+        let long = String(repeating: "Très long. ", count: 60)
+        #expect(MessageRecord.text(plain: "", attributedBody: archive(long)) == long)
+        #expect(MessageRecord.text(plain: "Texte simple", attributedBody: archive("Autre")) == "Texte simple")
+    }
+
+    @Test func archivesAbimees() {
+        #expect(MessageRecord.text(plain: nil, attributedBody: nil) == nil)
+        #expect(MessageRecord.text(archived: Data()) == nil)
+        #expect(MessageRecord.text(archived: Data("streamtyped".utf8)) == nil)
+        #expect(MessageRecord.text(archived: archive("court", length: [0x7F])) == nil)
+        #expect(MessageRecord.text(archived: archive("court", length: [0x82, 0xFF, 0xFF, 0xFF, 0xFF])) == nil)
+        let whole = archive("Code : 482913")
+        for size in 0..<whole.count { _ = MessageRecord.text(archived: whole.prefix(size)) }
+        // Une tranche de Data ne commence pas à zéro.
+        #expect(MessageRecord.text(archived: (Data([1, 2]) + whole).dropFirst(2)) == "Code : 482913")
+    }
+
+    @Test func dates() {
+        #expect(MessageRecord.date(700_000_000_000_000_000) == Date(timeIntervalSinceReferenceDate: 700_000_000))
+        #expect(MessageRecord.date(400_000_000) == Date(timeIntervalSinceReferenceDate: 400_000_000))
+    }
+}
+
+private let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)
+private func sample(_ id: String, _ value: String = "482913", at offset: TimeInterval = 0, minutes: Int? = nil) -> CodeNotice {
+    CodeNotice(id: id, code: DetectedCode(value: value, validMinutes: minutes), sender: "Exemple", source: .messages, receivedAt: t0 + offset)
+}
+
+@Suite struct IslandTests {
+    @Test func parcours() {
+        var island = Island()
+        #expect(island.phase == .idle)
+        #expect(island.nextChange == nil)
+        let shown = island.receive(sample("a"), now: t0)
+        #expect(shown)
+        #expect(island.phase == .expanded([sample("a")]))
+        #expect(island.nextChange == t0 + 6)
+        island.advance(to: t0 + 6)
+        #expect(island.phase == .compact(sample("a")))
+        #expect(island.nextChange == t0 + 600)
+        let copied = island.copy(id: "a", now: t0 + 10)
+        #expect(copied?.code.value == "482913")
+        #expect(island.phase == .copied(sample("a")))
+        island.advance(to: t0 + 12)
+        #expect(island.phase == .idle)
+        let again = island.receive(sample("a"), now: t0 + 13)
+        #expect(!again, "un code copié ne revient pas")
+    }
+
+    @Test func expiration() {
+        var island = Island()
+        island.receive(sample("a", minutes: 1), now: t0)
+        island.advance(to: t0 + 60)
+        #expect(island.phase == .idle)
+        let old = island.receive(sample("b", at: -3600), now: t0)
+        #expect(!old, "un vieux message, au réveil du Mac")
+    }
+
+    @Test func survol() {
+        var island = Island()
+        island.receive(sample("a"), now: t0)
+        island.hover(true, now: t0 + 1)
+        island.advance(to: t0 + 60)
+        #expect(island.phase == .expanded([sample("a")]), "reste ouvert sous le pointeur")
+        island.hover(false, now: t0 + 60)
+        island.advance(to: t0 + 61)
+        #expect(island.phase == .compact(sample("a")))
+        island.hover(true, now: t0 + 70)
+        #expect(island.phase == .expanded([sample("a")]))
+    }
+
+    @Test func survolDUneEncocheVide() {
+        var island = Island()
+        island.hover(true, now: t0)
+        #expect(island.phase == .idle)
+    }
+
+    @Test func plusieurs() {
+        var island = Island()
+        for (index, value) in ["111111", "222222", "333333", "444444"].enumerated() {
+            island.receive(sample("\(index)", value, at: Double(index)), now: t0 + Double(index))
+        }
+        #expect(island.notices.map(\.id) == ["3", "2", "1"])
+        island.receive(sample("renvoi", "444444", at: 5), now: t0 + 5)
+        #expect(island.notices.map(\.id) == ["renvoi", "2", "1"])
+        island.dismiss(id: "renvoi")
+        #expect(island.notices.map(\.id) == ["2", "1"])
+    }
+}
+
+@Suite struct LayoutTests {
+    private let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
+    private func notched(_ screen: CGRect) -> IslandLayout {
+        IslandLayout(screen: screen, left: CGRect(x: screen.minX, y: screen.maxY - 32, width: 645, height: 32),
+                     right: CGRect(x: screen.minX + 825, y: screen.maxY - 32, width: 645, height: 32), topInset: 32, menuBarHeight: 33)
+    }
+
+    @Test func encoche() {
+        let layout = notched(screen)
+        #expect(layout.notch == CGRect(x: 645, y: 924, width: 180, height: 32))
+        #expect(layout.compact(wing: 80) == CGRect(x: 565, y: 924, width: 340, height: 32))
+        let open = layout.expanded(content: CGSize(width: 380, height: 100))
+        #expect(open == CGRect(x: 545, y: 824, width: 380, height: 132))
+        #expect(layout.compact(wing: 5000).minX == 0)
+    }
+
+    @Test func deuxiemeEcranAGauche() {
+        let layout = notched(screen.offsetBy(dx: -1470, dy: 200))
+        #expect(layout.notch?.midX == -735)
+        #expect(layout.expanded(content: CGSize(width: 380, height: 100)).maxY == 1156)
+    }
+
+    @Test func sansEncoche() {
+        let layout = IslandLayout(screen: CGRect(x: 0, y: 0, width: 1920, height: 1080), left: nil, right: nil, topInset: 0, menuBarHeight: 24)
+        #expect(layout.notch == nil)
+        #expect(layout.expanded(content: CGSize(width: 380, height: 100)).midX == 960)
+        #expect(layout.compact(wing: 80).maxY < 1080)
+    }
+}
