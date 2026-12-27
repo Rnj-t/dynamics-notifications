@@ -26,12 +26,15 @@ sleep 4
 pgrep -x Prototype >/dev/null
 [ "$(wc -l < "$mesures")" -eq 1 ]
 
-echo "INSERT INTO message (guid, text, handle_id, date, is_from_me) VALUES ('sms', 'Votre code est 482913', 1, CAST((julianday('now') - 2451910.5) * 86400000000000.0 AS INTEGER), 0);" >&3
-for _ in $(seq 10); do [ "$(wc -l < "$mesures")" -ge 2 ] && break; sleep 1; done
+# Trois fois : macOS peut signaler l'écriture avant qu'elle soit terminée, et l'app ne doit pas compter sur la vérification de secours.
+for numero in 1 2 3; do
+  echo "INSERT INTO message (guid, text, handle_id, date, is_from_me) VALUES ('sms$numero', 'Votre code est 48291$numero', 1, CAST((julianday('now') - 2451910.5) * 86400000000000.0 AS INTEGER), 0);" >&3
+  sleep 1.3
+done
 cat "$mesures"
-[ "$(wc -l < "$mesures")" -eq 2 ]
-grep -q ';messages;signal;' "$mesures"
-if grep -q '482913' "$mesures"; then echo "Le code a été écrit dans les mesures." >&2; exit 1; fi
+[ "$(grep -c ';messages;signal;' "$mesures")" -eq 3 ]
+[ "$(wc -l < "$mesures")" -eq 4 ]
+if grep -q '48291' "$mesures"; then echo "Le code a été écrit dans les mesures." >&2; exit 1; fi
 
 osascript -e 'tell application "System Events" to tell process "Prototype" to click menu bar item 1 of menu bar 2' &
 sleep 2

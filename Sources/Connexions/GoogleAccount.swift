@@ -87,6 +87,7 @@ enum GoogleClient {
 @MainActor
 public final class GoogleSignIn {
     private var listener: NWListener?
+    private var opening: CheckedContinuation<UInt16, Error>?
     private var waiter: CheckedContinuation<GoogleAuth.Callback, Error>?
     private var result: Result<GoogleAuth.Callback, Error>?
     private let state = GoogleSignIn.random()
@@ -124,14 +125,17 @@ public final class GoogleSignIn {
             MainActor.assumeIsolated { self?.answer(connection) }
         }
         return try await withCheckedThrowingContinuation { continuation in
-            var isDone = false
-            listener.stateUpdateHandler = { state in
-                guard !isDone else { return }
-                switch state {
-                case .ready: isDone = true; continuation.resume(returning: listener.port?.rawValue ?? 0)
-                case .failed(let error): isDone = true; continuation.resume(throwing: error)
-                case .cancelled: isDone = true; continuation.resume(throwing: ConnectionError.closed)
-                default: break
+            opening = continuation
+            listener.stateUpdateHandler = { [weak self] state in
+                MainActor.assumeIsolated {
+                    guard let self, let opening = self.opening else { return }
+                    switch state {
+                    case .ready: opening.resume(returning: self.listener?.port?.rawValue ?? 0)
+                    case .failed(let error): opening.resume(throwing: error)
+                    case .cancelled: opening.resume(throwing: ConnectionError.closed)
+                    default: return
+                    }
+                    self.opening = nil
                 }
             }
             listener.start(queue: .main)

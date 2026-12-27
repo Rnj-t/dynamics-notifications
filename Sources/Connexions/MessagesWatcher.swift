@@ -84,7 +84,7 @@ struct MessagesDatabase {
 public final class MessagesWatcher {
     public enum State: Equatable, Sendable { case stopped, watching, failed(MessagesError) }
 
-    public static let systemDatabase = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Messages/chat.db")
+    public nonisolated static let systemDatabase = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Messages/chat.db")
 
     private let database: MessagesDatabase
     private let interval: TimeInterval
@@ -93,6 +93,7 @@ public final class MessagesWatcher {
     private var state = State.stopped { didSet { if state != oldValue { onState(state) } } }
     private var timer: Timer?
     private var writes: DispatchSourceFileSystemObject?
+    private var rereads: Task<Void, Error>?
     private var lastID: Int64?
     /// Messages écrit parfois la ligne avant son texte : y revenir pendant dix secondes.
     private var pending: [Int64: Date] = [:]
@@ -119,12 +120,26 @@ public final class MessagesWatcher {
     public func stop() {
         timer?.invalidate()
         timer = nil
+        rereads?.cancel()
         writes?.cancel()
         writes = nil
         state = .stopped
     }
 
-    private func check(path: Measure.Path) {
+    /// macOS signale l'écriture avant que SQLite l'ait terminée : relire juste après, sinon le message attendrait la vérification suivante.
+    private func checkAfterWrite() {
+        let signalAt = Date()
+        check(path: .signal, signalAt: signalAt)
+        rereads?.cancel()
+        rereads = Task {
+            for delay in [10, 40, 150, 400] {
+                try await Task.sleep(for: .milliseconds(delay))
+                check(path: .signal, signalAt: signalAt)
+            }
+        }
+    }
+
+    private func check(path: Measure.Path, signalAt: Date? = nil) {
         let now = Date()
         do {
             // Ouvrir la surveillance d'abord : un message écrit entre les deux sera signalé.
@@ -148,7 +163,7 @@ public final class MessagesWatcher {
                 pending[row.id] = nil
                 guard let code = CodeDetector.detect(in: text) else { continue }
                 let notice = CodeNotice(id: "messages-\(row.guid)", code: code, sender: row.sender, source: .messages, receivedAt: row.date)
-                onArrival(Arrival(notice: notice, path: path, signalAt: now))
+                onArrival(Arrival(notice: notice, path: path, signalAt: signalAt ?? now))
             }
         } catch {
             state = .failed(error as? MessagesError ?? .unreadable(error.localizedDescription))
@@ -169,7 +184,7 @@ public final class MessagesWatcher {
                     source.cancel()
                     self.writes = nil
                 }
-                self.check(path: .signal)
+                self.checkAfterWrite()
             }
         }
         source.setCancelHandler { Darwin.close(file) }

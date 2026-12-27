@@ -30,7 +30,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         try? await center.add(UNNotificationRequest(identifier: notice.id, content: content, trigger: nil))
         // Un code périmé ne doit pas rester dans le centre de notifications.
         Task {
-            try await Task.sleep(for: .seconds(max(0, notice.expiresAt.timeIntervalSinceNow)))
+            try? await Task.sleep(for: .seconds(max(0, notice.expiresAt.timeIntervalSinceNow)))
             remove(notice.id)
         }
     }
