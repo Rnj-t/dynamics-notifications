@@ -1,0 +1,47 @@
+name: Prototype
+# L'app de mesure : compilée et essayée à chaque envoi sur une branche de travail. Rien n'est publié.
+on:
+  push:
+    branches: ["claude/**"]
+    paths-ignore: ["**.md"]
+permissions:
+  contents: read
+concurrency:
+  group: prototype-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  noyau:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - run: swift test
+  app:
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      NUMERO: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - run: swift test
+      - run: Outils/construire-prototype.sh
+      - run: Outils/essayer-prototype.sh
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: captures-prototype
+          path: dist/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      # En zip : sinon, les droits d'exécution se perdent.
+      - run: ditto -c -k --keepParent "dist/Codes (prototype).app" dist/prototype.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prototype
+          path: dist/prototype.zip
+          if-no-files-found: error
+          retention-days: 14

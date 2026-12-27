@@ -38,7 +38,8 @@ public enum CodeDetector {
         }
 
         // Les adresses contiennent des nombres et le mot « code » : les effacer, sans décaler le reste.
-        var text = blank(message, #/(?i)(?:https?://|www\.)\S+|\S+@\S+\.\S+/#)
+        // Longueurs bornées : une longue suite sans espace prendrait sinon plusieurs secondes.
+        var text = blank(message, #/(?i)(?:https?://|www\.)\S+|[^\s@]{1,64}@[^\s@]{1,255}/#)
         // « Code promo », « code postal » : ce ne sont pas des codes de connexion.
         text = blank(text, #/(?i)\bcodes?[ \-](?:de )?(?:promo\w*|postal\w*|réduction|remise|avantage|parrainage|barres?|cadeau|article|client|produit|iban|bic|swift|naf|ape)\b/#)
         text = blank(text, #/(?i)\b(?:promo\w*|discount|coupon|voucher|referral|gift|zip|postal|post|area|qr|bar|source|dress|country|error) codes?\b/#)
@@ -48,8 +49,13 @@ public enum CodeDetector {
         guard !keywords.isEmpty else { return nil }
 
         var best: (score: Int, value: String)?
-        for range in candidates(in: text) where isPlausible(range, in: characters) {
-            guard let distance = keywords.compactMap({ gap(from: $0, to: range) }).min(), distance <= reach,
+        var firstNear = 0
+        for range in candidates(in: text) {
+            // Nombres et mots-clés arrivent dans l'ordre du texte : ne regarder que les voisins, sinon un long mail prend des secondes.
+            while firstNear < keywords.count, keywords[firstNear].upperBound < range.lowerBound - reach { firstNear += 1 }
+            let keywords = Array(keywords[firstNear...].prefix { $0.lowerBound <= range.upperBound + reach })
+            guard !keywords.isEmpty, isPlausible(range, in: characters),
+                  let distance = keywords.compactMap({ gap(from: $0, to: range) }).min(), distance <= reach,
                   !isSomethingElse(range, in: characters, keywords: keywords) else { continue }
             let raw = String(characters[range])
             var score = reach - distance

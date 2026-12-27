@@ -1,13 +1,22 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-// L'app s'ajoutera ici sous « #if os(macOS) » : sous Linux, seul le noyau est compilé et testé.
+var targets: [Target] = [
+    .target(name: "Noyau"),
+    .testTarget(name: "NoyauTests", dependencies: ["Noyau"]),
+]
+// Le reste a besoin de macOS : sous Linux, seul le noyau est compilé et testé.
+#if os(macOS)
+targets += [
+    .target(name: "Connexions", dependencies: ["Noyau"]),
+    .testTarget(name: "ConnexionsTests", dependencies: ["Connexions", "Noyau"]),
+    .executableTarget(name: "Prototype", dependencies: ["Connexions", "Noyau"]),
+]
+#endif
+
 let package = Package(
     name: "DynamicsNotifications",
     platforms: [.macOS(.v26)],
-    targets: [
-        .target(name: "Noyau"),
-        .testTarget(name: "NoyauTests", dependencies: ["Noyau"]),
-    ],
+    targets: targets,
     swiftLanguageModes: [.v5]
 )
