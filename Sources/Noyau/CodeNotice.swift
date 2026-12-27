@@ -20,8 +20,36 @@ public struct CodeNotice: Equatable, Identifiable, Sendable {
         self.receivedAt = receivedAt
     }
 
+    /// Vrai si le message annonce sa durée. Sinon, l'app n'en montre pas : elle serait inventée.
+    public var hasKnownExpiry: Bool { code.validMinutes != nil }
+
     /// La durée annoncée par le message, sinon dix minutes.
     public var expiresAt: Date { receivedAt.addingTimeInterval(Double(code.validMinutes ?? 10) * 60) }
+
+    /// La part du temps annoncé qui reste, entre 0 et 1.
+    public func remainingShare(at date: Date) -> Double {
+        let total = expiresAt.timeIntervalSince(receivedAt)
+        return total > 0 ? min(1, max(0, expiresAt.timeIntervalSince(date) / total)) : 0
+    }
+
+    /// « 10 min », arrondi au-dessus.
+    public func minutesLeft(at date: Date) -> Int { max(1, Int((expiresAt.timeIntervalSince(date) / 60).rounded(.up))) }
+
+    /// « 09:41 »
+    public func countdown(at date: Date) -> String {
+        let seconds = max(0, Int(expiresAt.timeIntervalSince(date).rounded(.up)))
+        func two(_ number: Int) -> String { number < 10 ? "0\(number)" : "\(number)" }
+        return "\(two(seconds / 60)):\(two(seconds % 60))"
+    }
+
+    /// Le temps entre deux battements de l'anneau : de plus en plus court.
+    public func pulsePeriod(at date: Date) -> TimeInterval {
+        switch expiresAt.timeIntervalSince(date) {
+        case ...120: 1
+        case ...300: 1.8
+        default: 3
+        }
+    }
 }
 
 // « print » et l'interpolation passent par ici : un code ne doit pas se retrouver dans le journal par accident.

@@ -5,37 +5,44 @@ import Foundation
 
 /// Où dessiner autour de l'encoche. Coordonnées de macOS : l'origine est en bas à gauche de l'écran.
 public struct IslandLayout: Equatable, Sendable {
-    public enum Form: Equatable, Sendable {
-        case hidden, compact
-        /// Le panneau, avec une ligne par code.
-        case open(rows: Int)
-    }
-
-    /// Les cotes de la maquette, en points.
+    /// Les cotes des maquettes, en points.
     public enum Metric {
+        // Autour de l'encoche.
         public static let width: CGFloat = 360
         /// La marge des Live Activities d'Apple : https://developer.apple.com/design/human-interface-guidelines/live-activities
         public static let margin: CGFloat = 14
-        public static let row: CGFloat = 48
-        public static let spacing: CGFloat = 10
+        public static let row: CGFloat = 44
+        /// Un filet passe au milieu.
+        public static let spacing: CGFloat = 22
         /// Entre le bas de l'encoche et la première ligne.
         public static let underNotch: CGFloat = 4
-        /// De quoi montrer l'icône d'un côté de l'encoche et le code de l'autre.
-        public static let wing: CGFloat = 76
-        /// De quoi écrire « Messages » d'un côté de l'encoche et la durée de l'autre.
-        static let header: CGFloat = 90
-        static let pill = CGSize(width: 148, height: 32)
-        /// Entre le bord de l'écran, ou l'encoche, et un panneau détaché.
-        static let gap: CGFloat = 6
+        /// De quoi écrire « Messages » à côté de l'encoche.
+        public static let header: CGFloat = 90
+        /// De quoi écrire l'expéditeur d'un côté de l'encoche et le code de l'autre.
+        static let wing: CGFloat = 125, wideWing: CGFloat = 139
+        /// De quoi montrer l'icône d'un côté et la coche de l'autre.
+        static let smallWing: CGFloat = 42
+
+        // Les gouttes, sous la barre des menus.
+        public static let drop = CGSize(width: 304, height: 60)
+        public static let dropSpacing: CGFloat = 8
+        public static let alertWidth: CGFloat = 360
+        public static let smallDrop = CGSize(width: 202, height: 36)
+        /// La place de « +1 », puis celle d'un code long.
+        public static let count: CGFloat = 26, longCode: CGFloat = 40
+        static let gap: CGFloat = 12
     }
 
     public let screen: CGRect
     /// `nil` sur un écran sans encoche.
     public let notch: CGRect?
+    /// La hauteur de la barre des menus : zéro si elle se masque.
+    public let menuBar: CGFloat
 
     /// `left` et `right` : les zones libres de part et d'autre de l'encoche (`NSScreen.auxiliaryTopLeftArea` et `auxiliaryTopRightArea`).
-    public init(screen: CGRect, left: CGRect?, right: CGRect?, topInset: CGFloat) {
+    public init(screen: CGRect, left: CGRect?, right: CGRect?, topInset: CGFloat, menuBar: CGFloat = 0) {
         self.screen = screen
+        self.menuBar = max(menuBar, topInset)
         if let left, let right, topInset > 0, right.minX > left.maxX {
             notch = CGRect(x: left.maxX, y: screen.maxY - topInset, width: right.minX - left.maxX, height: topInset)
         } else {
@@ -43,31 +50,48 @@ public struct IslandLayout: Equatable, Sendable {
         }
     }
 
-    /// Vrai si le panneau prolonge l'encoche. Sinon, il en est détaché.
-    public func isAttached(_ form: Form, _ style: IslandStyle) -> Bool {
-        guard notch != nil else { return false }
-        if case .open = form { return style == .dark }
-        return true
-    }
+    /// Vrai si le dessin prolonge l'encoche. Sinon, ce sont des gouttes sous la barre des menus.
+    public func isAttached(_ style: IslandStyle) -> Bool { notch != nil && style == .dark }
 
-    public func frame(_ form: Form, _ style: IslandStyle) -> CGRect {
-        switch form {
-        case .hidden:
-            return notch ?? top(CGSize(width: Metric.pill.width, height: 0), below: Metric.gap)
-        case .compact:
-            guard let notch else { return top(Metric.pill, below: Metric.gap) }
+    public func frame(_ phase: Island.Phase, _ style: IslandStyle) -> CGRect {
+        guard let notch, isAttached(style) else { return dropsFrame(phase) }
+        func around(_ wing: CGFloat) -> CGRect {
             // Des ailes de même largeur : l'encoche reste au milieu, comme si elle s'étirait.
-            let wing = max(0, min(Metric.wing, notch.minX - screen.minX, screen.maxX - notch.maxX))
-            return top(CGSize(width: notch.width + 2 * wing, height: notch.height), below: 0)
-        case .open(let rows):
-            let rows = CGFloat(max(1, rows))
-            let content = rows * Metric.row + (rows - 1) * Metric.spacing + Metric.margin
-            guard let notch else { return top(CGSize(width: Metric.width, height: Metric.margin + content), below: Metric.gap) }
-            guard style == .dark else {
-                return top(CGSize(width: Metric.width, height: Metric.margin + content), below: notch.height + Metric.gap)
-            }
+            let wing = max(0, min(wing, notch.minX - screen.minX, screen.maxX - notch.maxX))
+            return notch.insetBy(dx: -wing, dy: 0)
+        }
+        func panel(rows: Int) -> CGRect {
+            let content = CGFloat(rows) * Metric.row + CGFloat(rows - 1) * Metric.spacing + Metric.margin
             return top(CGSize(width: max(Metric.width, notch.width + 2 * Metric.header), height: notch.height + Metric.underNotch + content), below: 0)
         }
+        switch phase {
+        case .idle: return notch
+        case .compact(let notices, _): return around(notices.first?.code.isLong == true ? Metric.wideWing : Metric.wing)
+        case .returning(let notice): return around(notice.code.isLong ? Metric.wideWing : Metric.wing)
+        case .checked: return around(Metric.smallWing)
+        case .expanded(let notices, _): return panel(rows: notices.count)
+        case .alert: return panel(rows: 1)
+        }
+    }
+
+    /// De quoi tout dessiner : trois codes ouverts, ou un code long en petit.
+    public func largest(_ style: IslandStyle) -> CGRect {
+        let notices = (0..<Island.maximum).map {
+            CodeNotice(id: "\($0)", code: DetectedCode(value: "00000000"), sender: "", source: .gmail, receivedAt: .distantPast)
+        }
+        return [.expanded(notices, mark: nil), .compact(notices, isCopied: false), .alert(.gmail)].map { frame($0, style) }.reduce(.null) { $0.union($1) }
+    }
+
+    private func dropsFrame(_ phase: Island.Phase) -> CGRect {
+        let size: CGSize = switch phase {
+        case .idle, .returning, .checked: CGSize(width: Metric.smallDrop.width, height: 0)
+        case .compact(let notices, _):
+            CGSize(width: Metric.smallDrop.width + (notices.count > 1 ? Metric.count : 0) + (notices.first?.code.isLong == true ? Metric.longCode : 0), height: Metric.smallDrop.height)
+        case .expanded(let notices, _):
+            CGSize(width: Metric.drop.width, height: CGFloat(notices.count) * Metric.drop.height + CGFloat(notices.count - 1) * Metric.dropSpacing)
+        case .alert: CGSize(width: Metric.alertWidth, height: Metric.drop.height)
+        }
+        return top(size, below: menuBar + Metric.gap)
     }
 
     /// Centré sur l'encoche, sans sortir de l'écran.

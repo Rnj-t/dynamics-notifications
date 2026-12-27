@@ -180,9 +180,16 @@ public struct MailMessage: Equatable, Sendable {
 
     private static func senderName(_ header: String) -> String {
         // Séparer le nom de l'adresse avant de décoder : un nom encodé peut contenir « < ».
-        guard let open = header.lastIndex(of: "<") else { return decodeWords(header) }
+        guard let open = header.lastIndex(of: "<") else { return shortened(decodeWords(header)) }
         let name = decodeWords(String(header[..<open])).trimmingCharacters(in: CharacterSet(charactersIn: "\" \t"))
-        return name.isEmpty ? String(header[header.index(after: open)...].prefix { $0 != ">" }) : name
+        return shortened(name.isEmpty ? String(header[header.index(after: open)...].prefix { $0 != ">" }) : name)
+    }
+
+    /// Sans nom, le site suffit : « exemple.fr » se lit mieux que « ne-pas-repondre@exem… ».
+    private static func shortened(_ name: String) -> String {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        guard !name.contains(" "), let at = name.lastIndex(of: "@"), name.index(after: at) < name.endIndex else { return name }
+        return String(name[name.index(after: at)...])
     }
 
     // MARK: - HTML
