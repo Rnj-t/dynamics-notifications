@@ -5,7 +5,7 @@ import Noyau
 /// Gmail et Messages : les écoute, et signale une seule fois une source qui s'arrête.
 @MainActor
 final class Sources: ObservableObject {
-    private static let service = "app.dynamicnotifications.gmail"
+    static let service = "app.dynamicnotifications.gmail"
 
     @Published private(set) var gmailState = GmailWatcher.State.stopped
     @Published private(set) var messagesState = MessagesWatcher.State.stopped
@@ -41,10 +41,25 @@ final class Sources: ObservableObject {
             MainActor.assumeIsolated { self?.gmail?.reconnect() }
         }
         do {
-            if let account = try AccountStore.load(service: Self.service) { watch(account) }
+            if let account = try AccountStore.load(service: Self.service) { watch(account) } else { adopt() }
         } catch {
             gmailState = .signInNeeded("trousseau illisible")
             onFailure(.gmail)
+        }
+    }
+
+    /// L'accès laissé par une version précédente, quand celle-ci a été installée à la main.
+    private func adopt() {
+        Task {
+            // macOS peut demander le mot de passe de la session : l'app continue pendant ce temps.
+            let result = await Task.detached { Result { try AccountStore.adopt(service: Self.service) } }.value
+            guard gmailState == .stopped else { return }
+            switch result {
+            case .success(let account): if let account { watch(account) }
+            case .failure:
+                gmailState = .signInNeeded("accès au trousseau refusé")
+                onFailure(.gmail)
+            }
         }
     }
 

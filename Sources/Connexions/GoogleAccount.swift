@@ -19,43 +19,162 @@ public struct AccessRefused: LocalizedError {
     public var errorDescription: String? { "accord non donné dans le navigateur" }
 }
 
+/// Le trousseau de macOS. Il lie chaque secret à la version exacte de l'app qui l'a rangé : sans abonnement Apple, une autre version, même
+/// signée pareil, devrait demander le mot de passe de la session. Chaque version range donc sa propre copie, sous un compte qui porte son empreinte.
 public enum AccountStore {
     public static func load(service: String) throws -> GoogleAccount? { try read("gmail", service) }
-    public static func save(_ account: GoogleAccount, service: String) throws { try write(account, "gmail", "accès à Gmail", service) }
+    public static func save(_ account: GoogleAccount, service: String) throws { try write(account, "gmail", service) }
     public static func delete(service: String) throws { try remove("gmail", service) }
 
     /// La clé reste après une déconnexion : Google ne la montre qu'une fois, et sans l'accord elle n'ouvre rien.
-    public static func loadKey(service: String) throws -> GoogleKey? { try read("cle", service) }
-    public static func saveKey(_ key: GoogleKey, service: String) throws { try write(key, "cle", "clé Google", service) }
+    public static func loadKey(service: String) throws -> GoogleKey? {
+        if let key: GoogleKey = try read("cle", service) { return key }
+        // Laissée par une version remplacée à la main : macOS peut demander le mot de passe de la session.
+        guard let old = others("cle", service).first, let found = try data(account: old, service) else { return nil }
+        let key = try JSONDecoder().decode(GoogleKey.self, from: found)
+        try saveKey(key, service: service)
+        return key
+    }
+    public static func saveKey(_ key: GoogleKey, service: String) throws { try write(key, "cle", service) }
     public static func deleteKey(service: String) throws { try remove("cle", service) }
 
-    private static func item(_ name: String, _ service: String) -> [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: name]
+    private static let labels = ["gmail": "accès à Gmail", "cle": "clé Google"]
+
+    // MARK: D'une version à l'autre
+
+    /// Transmet les secrets à la nouvelle version, déjà vérifiée, juste avant une mise à jour. Par un tube : rien n'est écrit sur le disque.
+    /// Faux si elle ne les a pas rangés : macOS demandera alors le mot de passe de la session.
+    public static func hand(to program: URL, argument: String, service: String) -> Bool {
+        var secrets: [String: Data] = [:]
+        for name in labels.keys { secrets[name] = (try? data(name, service)) ?? nil }
+        guard !secrets.isEmpty else { return true }
+        // Si le programme s'arrête avant d'avoir lu, l'écriture échoue sans arrêter l'app.
+        signal(SIGPIPE, SIG_IGN)
+        let process = Process(), pipe = Pipe()
+        process.executableURL = program
+        process.arguments = [argument]
+        process.standardInput = pipe
+        do {
+            try process.run()
+            try pipe.fileHandleForWriting.write(contentsOf: JSONEncoder().encode(secrets))
+            try pipe.fileHandleForWriting.close()
+        } catch {
+            if process.isRunning { process.terminate() }
+            return false
+        }
+        let limit = Date() + 5
+        while process.isRunning, Date() < limit { usleep(20_000) }
+        guard !process.isRunning else {
+            process.terminate()
+            return false
+        }
+        return process.terminationStatus == 0
     }
 
-    private static func read<Value: Decodable>(_ name: String, _ service: String) throws -> Value? {
-        var query = item(name, service)
+    /// L'autre bout du tube.
+    public static func receive(service: String) -> Bool {
+        guard let input = try? FileHandle.standardInput.readToEnd(), let secrets = try? JSONDecoder().decode([String: Data].self, from: input),
+              secrets.keys.allSatisfy({ labels[$0] != nil }) else { return false }
+        return secrets.allSatisfy { (try? store($1, $0, service)) != nil }
+    }
+
+    /// Une version installée à la main n'a rien reçu : reprendre l'accès de la précédente. macOS demande le mot de passe de la session, une fois.
+    /// `nil` si aucune autre version n'a laissé d'accès. Attend la réponse : ne pas appeler depuis le fil principal.
+    public static func adopt(service: String) throws -> GoogleAccount? {
+        guard let old = others("gmail", service).first else { return nil }
+        guard let found = try data(account: old, service) else { return nil }
+        let account = try JSONDecoder().decode(GoogleAccount.self, from: found)
+        try save(account, service: service)
+        // La clé fait partie de l'accès : inutile de demander une deuxième fois.
+        if let key = account.key { try saveKey(key, service: service) }
+        return account
+    }
+
+    /// Une fois cette version bien en place, les copies des autres ne servent plus.
+    public static func forgetOthers(service: String) {
+        for name in labels.keys where (try? data(name, service)) ?? nil != nil { try? removeOthers(name, service) }
+    }
+
+    // MARK: Trousseau
+
+    /// L'empreinte du code de cette app : c'est elle que macOS compare.
+    private static let version: String = {
+        var code: SecCode?
+        var fixed: SecStaticCode?
+        var info: CFDictionary?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code, SecCodeCopyStaticCode(code, [], &fixed) == errSecSuccess, let fixed,
+              SecCodeCopySigningInformation(fixed, [], &info) == errSecSuccess,
+              let hash = (info as? [CFString: Any])?[kSecCodeInfoUnique] as? Data else { return "sans-signature" }
+        return hash.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }()
+
+    private static func own(_ name: String) -> String { "\(name)-\(version)" }
+
+    private static func item(_ account: String, _ service: String) -> [CFString: Any] {
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account]
+    }
+
+    /// Les comptes rangés par d'autres versions, le plus récent d'abord. Lire leur nom ne demande rien.
+    private static func others(_ name: String, _ service: String) -> [String] {
+        let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecMatchLimit: kSecMatchLimitAll, kSecReturnAttributes: true]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let items = result as? [[CFString: Any]] else { return [] }
+        func date(_ item: [CFString: Any]) -> Date { item[kSecAttrModificationDate] as? Date ?? .distantPast }
+        return items.sorted { date($0) > date($1) }.compactMap { $0[kSecAttrAccount] as? String }
+            // La version 1.0 (10) rangeait sans empreinte.
+            .filter { $0 != own(name) && ($0 == name || $0.hasPrefix(name + "-")) }
+    }
+
+    private static func data(_ name: String, _ service: String) throws -> Data? { try data(account: own(name), service) }
+
+    private static func data(account: String, _ service: String) throws -> Data? {
+        var query = item(account, service)
         query[kSecReturnData] = true
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = result as? Data else { throw failure(status) }
-        return try JSONDecoder().decode(Value.self, from: data)
+        return data
     }
 
-    private static func write(_ value: some Encodable, _ name: String, _ label: String, _ service: String) throws {
-        let data = try JSONEncoder().encode(value)
-        try remove(name, service)
-        var query = item(name, service)
+    private static func read<Value: Decodable>(_ name: String, _ service: String) throws -> Value? {
+        try data(name, service).map { try JSONDecoder().decode(Value.self, from: $0) }
+    }
+
+    private static func write(_ value: some Encodable, _ name: String, _ service: String) throws { try store(JSONEncoder().encode(value), name, service) }
+
+    private static func store(_ data: Data, _ name: String, _ service: String) throws {
+        try removeOwn(name, service)
+        var query = item(own(name), service)
         query[kSecValueData] = data
-        query[kSecAttrLabel] = "Dynamic Notifications : \(label)"
+        query[kSecAttrLabel] = "Dynamic Notifications : \(labels[name] ?? name)"
         let status = SecItemAdd(query as CFDictionary, nil)
         guard status == errSecSuccess else { throw failure(status) }
     }
 
+    /// Partout : une copie oubliée serait reprise au lancement suivant.
     private static func remove(_ name: String, _ service: String) throws {
-        let status = SecItemDelete(item(name, service) as CFDictionary)
+        try removeOwn(name, service)
+        try removeOthers(name, service)
+    }
+
+    private static func removeOwn(_ name: String, _ service: String) throws {
+        let status = SecItemDelete(item(own(name), service) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw failure(status) }
+    }
+
+    /// macOS refuse à l'app d'effacer elle-même la copie d'une autre version, mais pas à son outil `security`.
+    private static func removeOthers(_ name: String, _ service: String) throws {
+        for account in others(name, service) {
+            let tool = Process()
+            tool.executableURL = URL(filePath: "/usr/bin/security")
+            tool.arguments = ["delete-generic-password", "-s", service, "-a", account]
+            tool.standardOutput = FileHandle.nullDevice
+            tool.standardError = FileHandle.nullDevice
+            try tool.run()
+            tool.waitUntilExit()
+        }
+        guard others(name, service).isEmpty else { throw failure(errSecAuthFailed) }
     }
 
     private static func failure(_ status: OSStatus) -> Error { NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }

@@ -94,7 +94,6 @@ jobs:
         with:
           persist-credentials: false
       - run: Outils/importer-certificat.sh
-      - run: Outils/essayer-trousseau.sh
       - run: ./construire.sh
       - run: Outils/essayer-mise-a-jour.sh
       - run: Outils/essayer-desinstallation.sh

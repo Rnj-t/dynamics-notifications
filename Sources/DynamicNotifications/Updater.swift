@@ -1,4 +1,5 @@
 import AppKit
+import Connexions
 import CryptoKit
 import Noyau
 
@@ -18,6 +19,9 @@ final class Updater: ObservableObject {
         let app: URL
         let release: Release
     }
+
+    /// L'app est lancée ainsi par la version qu'elle remplace, le temps de ranger l'accès à Gmail.
+    static let receiveArgument = "--recevoir-acces"
 
     /// Un code en suit souvent un autre : attendre un peu après le dernier.
     private static let quiet: TimeInterval = 60
@@ -62,6 +66,8 @@ final class Updater: ObservableObject {
             MainActor.assumeIsolated { self?.tick() }
         }
         timer?.tolerance = 5
+        // Après trente secondes, le script ne remettra plus l'ancienne version : elle n'a plus besoin de sa copie.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { AccountStore.forgetOthers(service: Sources.service) }
     }
 
     /// Pour les captures.
@@ -202,6 +208,9 @@ final class Updater: ObservableObject {
             // Sans cette note, la mise à jour s'installe quand même : elle n'est seulement pas annoncée.
             let note = UpdateNote(version: staged.release.version, build: staged.release.build, news: staged.release.news, asked: asked)
             try? JSONEncoder().encode(note).write(to: Self.noteFile, options: .atomic)
+            if !AccountStore.hand(to: staged.app.appending(path: "Contents/MacOS/DynamicNotifications"), argument: Self.receiveArgument, service: Sources.service) {
+                Log.write("mise à jour : l'accès à Gmail n'a pas été transmis")
+            }
             try Script.run("remplacer", [staged.app.path, Self.folder.path, String(staged.release.build)])
             isInstalling = true
             state = .restarting(staged.release.label)

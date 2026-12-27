@@ -16,9 +16,9 @@ Ouverte sans avoir été glissée, l'app propose de se copier elle-même dans Ap
 
 L'app cherche une nouvelle version sur GitHub toutes les six heures, et l'installe seule quand aucun code n'est affiché et qu'aucune de ses fenêtres n'est ouverte. Tu peux désactiver ce réglage, ou choisir « Rechercher une mise à jour… » dans le menu.
 
-Avant d'être installée, la nouvelle version doit être complète, signée par le même certificat et plus récente. Si elle ne démarre pas, la précédente revient.
+Avant d'être installée, la nouvelle version doit être complète, signée par le même certificat et plus récente. Si elle ne démarre pas, la précédente revient. macOS lie chaque secret du trousseau à la version de l'app qui l'a rangé : la version en place transmet donc l'accès à Gmail à la nouvelle, sans l'écrire dans un fichier.
 
-La toute première version, 1.0 (10), ne sait pas encore se mettre à jour : télécharge la suivante et glisse-la dans Applications.
+La toute première version, 1.0 (10), ne sait pas encore se mettre à jour : télécharge la suivante et glisse-la dans Applications. Si Gmail était déjà connecté, macOS demande alors une fois le mot de passe de ta session.
 
 ## Désinstaller
 
@@ -56,7 +56,7 @@ Ces règles guident le développement :
 - `Sources/DynamicNotifications` : l'app. `--demo` montre des codes inventés, pour les captures (voir `Demo.swift`).
 - `construire.sh` compile l'app. `essayer.sh`, sur GitHub seulement, fait arriver un faux SMS, clique sur « Copier » et fait les captures.
 - `Outils/image-disque.sh` prépare le .dmg, et `Outils/essayer-image-disque.sh` l'essaie comme un utilisateur. Sur GitHub seulement.
-- `Ressources/remplacer.sh` et `Ressources/desinstaller.sh` : lancés par l'app quand elle se ferme pour se mettre à jour ou se désinstaller. `Outils/essayer-mise-a-jour.sh`, `Outils/essayer-desinstallation.sh` et `Outils/essayer-trousseau.sh` les essaient sur GitHub.
+- `Ressources/remplacer.sh` et `Ressources/desinstaller.sh` : lancés par l'app quand elle se ferme pour se mettre à jour ou se désinstaller. `Outils/essayer-mise-a-jour.sh` et `Outils/essayer-desinstallation.sh` les essaient sur GitHub.
 - `Ressources/AppIcon.icon` : l'icône en calques. macOS ajoute le verre et les variantes.
 - `Sources/Prototype` : l'app de mesure, avec un menu et des notifications standard. Elle écrit les temps dans `~/Library/Logs/Dynamic Notifications/mesures.csv`, sans code, texte ni expéditeur. Ses notifications passent par macOS, qui garde le code dans son centre de notifications jusqu'à sa péremption.
 - `Tests/NoyauTests` : les tests de la logique. Les messages d'exemple sont inventés.

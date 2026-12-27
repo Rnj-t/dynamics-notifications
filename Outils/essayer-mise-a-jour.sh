@@ -52,6 +52,18 @@ ditto "$essai/1001/$nom.app" "$app"
 avant=$(exigence)
 grep -q certificate <<< "$avant"
 
+# Un accès inventé, rangé par la version 1001 elle-même.
+secret() { printf %s "$1" | base64; }
+comptes() { security dump-keychain 2>/dev/null | grep -oE '"acct"<blob>="(gmail|cle)-[0-9a-f]+"' | cut -d'"' -f4 | sort || true; }
+ancien=$(comptes)
+[ -z "$ancien" ]
+printf '{"gmail":"%s","cle":"%s"}' "$(secret '{"clientID":"essai.apps.googleusercontent.com","clientSecret":"essai","email":"essai@exemple.fr","refreshToken":"essai"}')" "$(secret '{}')" \
+  | "$app/Contents/MacOS/DynamicNotifications" --recevoir-acces
+ancien=$(comptes)
+[ "$(wc -l <<< "$ancien")" -eq 2 ]
+# L'accès a changé de version : les deux secrets sont là, sous une autre empreinte, et la copie d'avant est effacée.
+transmis() { local n; n=$(comptes); [ "$(wc -l <<< "$n")" -eq 2 ] && [ -z "$(comm -12 <(echo "$n") <(echo "$ancien"))" ]; }
+
 echo "— Un code affiché retient la mise à jour"
 sqlite3 "$base" "CREATE TABLE handle (ROWID INTEGER PRIMARY KEY, id TEXT); CREATE TABLE message (ROWID INTEGER PRIMARY KEY AUTOINCREMENT, guid TEXT, text TEXT, attributedBody BLOB, handle_id INTEGER, date INTEGER, is_from_me INTEGER); INSERT INTO handle VALUES (1, 'Exemple');"
 "$essai/survoler" 20 500
@@ -75,6 +87,12 @@ codesign --verify --strict -R="${avant#*=> }" "$app"
 [ ! -e "$notes/precedente" ]
 [ ! -e "$notes/installation.json" ]
 if grep -q 482911 "$journal"; then echo "Le journal contient un code" >&2; exit 1; fi
+
+echo "— L'accès à Gmail passe à la nouvelle version, sans mot de passe"
+attendre 60 "l'accès n'a pas été transmis" transmis
+if grep -q "pas été transmis" "$journal"; then exit 1; fi
+screencapture -x dist/mise-a-jour-seule.png
+ancien=$(comptes)
 
 echo "— Une autre signature et un fichier abîmé sont refusés"
 fermer
@@ -108,7 +126,7 @@ echo "— À la demande, avec la fenêtre"
 fermer
 rm "$notes/refusee"
 defaults write app.dynamicnotifications majAuto -bool false
-open "$app" --args --maj "$essai/1006.json"
+open "$app" --args --maj "$essai/1006.json" --base "$base"
 sleep 2
 open "$app" # Rouvrir l'app montre les réglages.
 "$essai/cliquer" "$(processus)" 'Rechercher une mise à jour…'
@@ -123,8 +141,11 @@ attendre 20 "la nouvelle version ne démarre pas" processus
 attendre 20 "le remplacement n'est pas terminé" grep -q 'version 1006 installée' "$journal"
 screencapture -x dist/mise-a-jour-installee.png
 "$essai/cliquer" "$(processus)" 'Terminé'
+# La version 1002 a pu relire ce qu'elle avait reçu, puis le transmettre à son tour.
+attendre 60 "l'accès n'a pas été transmis" transmis
 
 fermer
+for compte in $(comptes); do security delete-generic-password -s app.dynamicnotifications.gmail -a "$compte" >/dev/null; done
 rm -rf "${app:?}" "${notes:?}" "$journal"
 defaults delete app.dynamicnotifications
 echo "Tout est bon"

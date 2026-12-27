@@ -31,7 +31,8 @@ installer() {
   touch "$journal"
   echo essai > "$certificat"
   echo essai > "$voisin"
-  open "$app" --args "$@"
+  # Une base absente : l'app ne lit ni Messages, ni le trousseau au lancement.
+  open "$app" --args --base "$essai/absente.db" "$@"
   attendre 10 "l'app ne démarre pas" processus
   sleep 2
   open "$app" # Rouvrir l'app montre les réglages.
