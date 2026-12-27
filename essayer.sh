@@ -80,8 +80,13 @@ attendre 482933
 fermer
 
 echo "— Captures"
-# Le verre devient opaque quand la transparence est réduite.
-osascript -l JavaScript -e 'ObjC.import("AppKit"); "Transparence réduite : " + $.NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency'
+transparence() { osascript -l JavaScript -e 'ObjC.import("AppKit"); "Transparence réduite : " + $.NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency'; }
+# La machine de GitHub réduit la transparence : une capture du verre opaque, puis les autres avec le vrai verre.
+transparence
+capturer verre-opaque --etape sms --verre
+defaults write com.apple.universalaccess reduceTransparency -bool false || echo "Réglage refusé : le verre restera opaque"
+sleep 1
+transparence
 capturer encoche-sms --encoche --etape sms
 capturer encoche-mail --encoche --etape mail
 capturer encoche-deux --encoche --etape deux
