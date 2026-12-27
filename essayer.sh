@@ -130,9 +130,10 @@ for mode in clair sombre; do
   screencapture -x "dist/reglages-$mode.png"
   fermer
 done
-for etape in depart gmail-1 gmail-2 gmail-main gmail-fichier gmail-3 gmail-4 gmail-aide gmail-refus gmail-echec gmail-5 messages-1 messages-2 messages-vide messages-3 messages-4; do
+for etape in depart gmail-1 gmail-2 gmail-main gmail-fichier gmail-3 gmail-4 gmail-aide gmail-refus gmail-echec gmail-5 messages-1 messages-2 messages-vide messages-3 messages-4 \
+  maj-repos maj-cherche maj-tele maj-prete maj-faite maj-echec maj-retour desinstaller; do
   # En sombre, les étapes qui montrent chaque élément au moins une fois.
-  case $etape in depart|gmail-1|gmail-2|gmail-main|gmail-3|messages-2) modes="clair sombre" ;; *) modes=clair ;; esac
+  case $etape in depart|gmail-1|gmail-2|gmail-main|gmail-3|messages-2|maj-tele|maj-repos|desinstaller) modes="clair sombre" ;; *) modes=clair ;; esac
   for mode in $modes; do
     open -n "$app" --args --demo --etape $etape --fond "$PWD/Outils/fond.svg" $([ $mode = sombre ] && echo --sombre)
     sleep 1.2
@@ -140,7 +141,8 @@ for etape in depart gmail-1 gmail-2 gmail-main gmail-fichier gmail-3 gmail-4 gma
     "$travail/survoler" $((milieu - 235)) 350 clic
     sleep 0.4
     pgrep -x DynamicNotifications >/dev/null
-    screencapture -x "dist/connexion-$etape-$mode.png"
+    case $etape in maj-*|desinstaller) image="$etape-$mode" ;; *) image="connexion-$etape-$mode" ;; esac
+    screencapture -x "dist/$image.png"
     fermer
   done
 done

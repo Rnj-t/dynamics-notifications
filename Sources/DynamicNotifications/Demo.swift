@@ -43,6 +43,7 @@ enum Demo {
             model.refresh()
         case "panne": model.warn(.gmail)
         case "reglages": showSettings()
+        case let name? where name == "desinstaller" || updates[name] != nil: break
         case let name? where steps[name] != nil: showConnection(steps[name]!)
         default: model.receive(sms)
         }
@@ -52,6 +53,13 @@ enum Demo {
         "depart": .start, "gmail-1": .gmailIntro, "gmail-2": .gmailKey, "gmail-main": .gmailManual, "gmail-fichier": .gmailWrongFile(.web), "gmail-3": .gmailReady,
         "gmail-4": .gmailWaiting, "gmail-aide": .gmailHelp, "gmail-refus": .gmailRefused, "gmail-echec": .gmailFailed("Motif : aucune réponse."), "gmail-5": .gmailDone,
         "messages-1": .messagesIntro, "messages-2": .messagesGuide, "messages-vide": .messagesEmpty, "messages-3": .messagesTransfer, "messages-4": .messagesDone,
+    ]
+
+    static let news = ["Exemple de nouveauté.", "Une autre, un peu plus longue, pour voir le texte passer à la ligne suivante."]
+    static var update: UpdateState? { Arguments.value("--etape").flatMap { updates[$0] } }
+    private static let updates: [String: UpdateState] = [
+        "maj-repos": .upToDate, "maj-cherche": .searching, "maj-tele": .downloading("1.1 (15)", received: 1_400_000, total: 2_300_000), "maj-prete": .ready("1.1 (15)"),
+        "maj-faite": .installed("1.1 (15)"), "maj-echec": .failed(.download, "Vérifie ta connexion, puis réessaie."), "maj-retour": .rolledBack("1.1 (15)"),
     ]
 
     /// Une clé inventée, lue comme une vraie.

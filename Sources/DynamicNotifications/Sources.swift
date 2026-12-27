@@ -106,6 +106,14 @@ final class Sources: ObservableObject {
         }
     }
 
+    /// Avant une désinstallation : l'accès et la clé quittent le trousseau, que les réglages soient gardés ou non.
+    func forgetGmail() throws {
+        gmail?.stop()
+        gmail = nil
+        try AccountStore.delete(service: Self.service)
+        try AccountStore.deleteKey(service: Self.service)
+    }
+
     private func warn(_ title: String, _ text: String) {
         let alert = NSAlert()
         alert.messageText = title

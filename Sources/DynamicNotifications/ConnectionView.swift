@@ -18,10 +18,7 @@ struct ConnectionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) { content }
-            .font(.body)
-            .padding(EdgeInsets(top: 4, leading: 26, bottom: 24, trailing: 26))
-            .frame(width: 488, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
+            .cardWindowLayout()
     }
 
     @ViewBuilder private var content: some View {
@@ -349,97 +346,12 @@ struct ConnectionView: View {
     }
 }
 
-// MARK: Éléments
-
-private struct Header: View {
-    let source: NoticeSource?
-    let title: String, text: String
-    init(_ source: NoticeSource?, _ title: String, _ text: String) { (self.source, self.title, self.text) = (source, title, text) }
-
-    var body: some View {
-        HStack(spacing: 16) {
-            if let source { SourceIcon(source: source, size: 56) } else { Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64).padding(-4).accessibilityHidden(true) }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text(text).foregroundStyle(.secondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
-private struct Card<Content: View>: View {
-    @Environment(\.colorScheme) private var scheme
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(scheme == .dark ? Color.white.opacity(0.07) : .white, in: .rect(cornerRadius: 12))
-    }
-}
-
-private struct Row<Icon: View, Trailing: View>: View {
-    let icon: Icon
-    let title: String, text: String?
-    let trailing: Trailing
-
-    init(icon: Icon, _ title: String, _ text: String?, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
-        (self.icon, self.title, self.text, self.trailing) = (icon, title, text, trailing())
-    }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            icon.frame(minWidth: 24)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).lineLimit(1).truncationMode(.middle)
-                if let text { Text(text).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            trailing.controlSize(.large).buttonBorderShape(.capsule)
-        }
-        .padding(.vertical, 9)
-        .frame(minHeight: 44)
-    }
-}
-
-private struct Footer<Content: View>: View {
-    @ViewBuilder let content: Content
-    var body: some View {
-        HStack(spacing: 10) { content }.controlSize(.large).buttonBorderShape(.capsule).frame(maxWidth: .infinity, alignment: .trailing)
-    }
-}
-
-private struct Note: View {
-    let text: LocalizedStringKey
-    init(_ text: LocalizedStringKey) { self.text = text }
-    var body: some View { Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-}
-
-@MainActor
-private enum Mark {
-    static var ok: some View { symbol("checkmark.circle.fill", .green).accessibilityLabel("Fait") }
-    static var warning: some View { symbol("exclamationmark.circle.fill", .orange).accessibilityLabel("Attention") }
-    static var eye: some View { symbol("eye").accessibilityHidden(true) }
-    static var lock: some View { symbol("lock").accessibilityHidden(true) }
-    static var folder: some View { symbol("folder", .blue).accessibilityHidden(true) }
-    static func symbol(_ name: String, _ color: Color = .secondary) -> some View { Image(systemName: name).font(.system(size: 17)).foregroundStyle(color) }
-    static func number(_ value: Int) -> some View {
-        Text("\(value)").font(.system(size: 12, weight: .bold)).foregroundStyle(.white).frame(width: 22, height: 22).background(.tint, in: .circle)
-    }
-}
-
-private extension Button {
-    func main() -> some View { buttonStyle(.borderedProminent) }
-}
-
 // MARK: Fenêtre
 
 @MainActor
 final class ConnectionWindow: NSObject, NSWindowDelegate {
     private let model: ConnectionModel
-    private var window: NSWindow?
+    private var window: CardWindow?
 
     init(model: ConnectionModel) {
         self.model = model
@@ -449,37 +361,12 @@ final class ConnectionWindow: NSObject, NSWindowDelegate {
 
     func show() {
         if window == nil {
-            let view = ConnectionView(model: model, sources: model.sources) { [weak self] in self?.window?.close() }
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] in self?.resize($0) }
-            let host = NSHostingView(rootView: view)
-            // À mesurer d'abord : sans ces options, la vue n'annonce plus sa taille, et la fenêtre serait mal centrée.
-            let size = host.fittingSize
-            host.sizingOptions = []
-            let new = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            new.contentView = host
-            new.title = "Connexion"
-            new.titleVisibility = .hidden
-            new.titlebarAppearsTransparent = true
-            // macOS 27 donne aux fenêtres un fond blanc, où les cartes blanches disparaîtraient.
-            new.backgroundColor = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .windowBackgroundColor : NSColor(white: 0.957, alpha: 1) }
-            new.isReleasedWhenClosed = false
+            let new = CardWindow(title: "Connexion", ConnectionView(model: model, sources: model.sources) { [weak self] in self?.window?.close() })
             new.delegate = self
-            new.center()
             window = new
         }
         follow(model.step)
-        NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
-        // Au premier lancement, le Finder garde parfois la main : la fenêtre s'ouvrirait derrière la sienne.
-        window?.orderFrontRegardless()
-    }
-
-    /// Le haut de la fenêtre ne bouge pas d'une étape à l'autre.
-    private func resize(_ size: CGSize) {
-        guard let window, size.height > 0 else { return }
-        var frame = window.frameRect(forContentRect: CGRect(origin: .zero, size: size))
-        frame.origin = CGPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
-        if frame != window.frame { window.setFrame(frame, display: true, animate: false) }
+        window?.show()
     }
 
     private func follow(_ step: ConnectionModel.Step) {
@@ -488,10 +375,7 @@ final class ConnectionWindow: NSObject, NSWindowDelegate {
         window.level = [.gmailKey, .messagesGuide].contains(step) ? .floating : .normal
         // La réponse vient d'arriver du navigateur ou des réglages : revenir devant.
         if [.gmailDone, .gmailRefused, .messagesTransfer].contains(step), window.isVisible {
-            NSApp.activate()
-            window.makeKeyAndOrderFront(nil)
-            // macOS peut refuser de quitter le navigateur : la fenêtre passe au moins devant.
-            window.orderFrontRegardless()
+            window.show()
         }
     }
 

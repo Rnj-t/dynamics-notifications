@@ -307,3 +307,72 @@ private func sample(_ id: String, _ value: String = "482913", at offset: TimeInt
         }
     }
 }
+
+@Suite struct UpdateTests {
+    func answer(tag: String = "v1.0-57", name: String = "Dynamic-Notifications.zip", digest: String? = "sha256:" + String(repeating: "AB", count: 32),
+                url: String = "https://github.com/a/b/Dynamic-Notifications.zip", more: String = "") -> Data {
+        let digest = digest.map { "\"\($0)\"" } ?? "null"
+        return Data("{\"tag_name\":\"\(tag)\",\"assets\":[{\"name\":\"\(name)\",\"browser_download_url\":\"\(url)\",\"digest\":\(digest)}]\(more)}".utf8)
+    }
+
+    @Test func release() throws {
+        let release = try #require(Release(answer: answer()))
+        #expect(release.version == "1.0" && release.build == 57)
+        #expect(release.sha256 == String(repeating: "ab", count: 32))
+        #expect(release.isUseful(current: 56, refused: nil))
+        #expect(!release.isUseful(current: 57, refused: nil))
+        #expect(!release.isUseful(current: 58, refused: nil))
+        #expect(!release.isUseful(current: 56, refused: 57))
+        #expect(release.isUseful(current: 55, refused: 56))
+        #expect(release.size == 0 && release.news.isEmpty)
+        let body = "- Première nouveauté.\\n- Deuxième.\\n\\nPour installer : télécharge le fichier.\\n- Autre liste"
+        let noted = try #require(Release(answer: answer(more: ",\"body\":\"\(body)\"")))
+        #expect(noted.news == ["Première nouveauté.", "Deuxième."])
+        #expect(noted.label == "1.0 (57)")
+    }
+
+    @Test func unusableReleases() {
+        #expect(Release(answer: answer(tag: "captures")) == nil)
+        #expect(Release(answer: answer(tag: "v1.0")) == nil)
+        #expect(Release(answer: answer(name: "Dynamic-Notifications.dmg")) == nil)
+        #expect(Release(answer: answer(digest: nil)) == nil)
+        #expect(Release(answer: answer(digest: "sha256:abc")) == nil)
+        #expect(Release(answer: answer(url: "http://github.com/a")) == nil)
+        #expect(Release(answer: answer(url: "http://github.com/a"), allowsFile: true) == nil)
+        // Un fichier local n'est accepté que pour les essais.
+        #expect(Release(answer: answer(url: "file:///tmp/a.zip")) == nil)
+        #expect(Release(answer: answer(url: "file:///tmp/a.zip"), allowsFile: true) != nil)
+        #expect(Release(answer: Data("{\"message\":\"Not Found\"}".utf8)) == nil)
+    }
+
+    @Test func steps() {
+        func all(_ state: UpdateState) -> [UpdateStep.Status] { UpdateStep.allCases.map(state.status) }
+        #expect(all(.searching) == [.running, .waiting, .waiting, .waiting])
+        let loading = UpdateState.downloading("1.0 (74)", received: 300, total: 1200)
+        #expect(all(loading) == [.done, .running, .waiting, .waiting])
+        #expect(loading.fraction == 0.25)
+        #expect(UpdateState.downloading("1.0 (74)", received: 300, total: 0).fraction == 0)
+        #expect(all(.ready("1.0 (74)")) == [.done, .done, .done, .waiting])
+        #expect(all(.restarting("1.0 (74)")) == [.done, .done, .done, .running])
+        #expect(all(.installed("1.0 (74)")) == [.done, .done, .done, .done])
+        #expect(all(.failed(.download, "")) == [.done, .failed, .waiting, .waiting])
+        #expect(all(.rolledBack("1.0 (74)")) == [.done, .done, .done, .failed])
+        #expect(!UpdateState.upToDate.showsSteps)
+        #expect(loading.isBusy && !UpdateState.ready("1.0 (74)").isBusy)
+    }
+
+    @Test func messages() {
+        func ready(_ showsCode: Bool, _ automatic: Bool) -> String { UpdateState.ready("1.0 (74)").message(showsCode: showsCode, automatic: automatic, current: "1.0 (73)") }
+        #expect(ready(true, true) == "Un code est affiché. Elle s’installera quand il aura disparu.")
+        #expect(ready(true, false) == "Un code est affiché. Tu pourras l’installer quand il aura disparu.")
+        #expect(ready(false, true) == "L’app redémarre en quelques secondes. Tes réglages sont conservés.")
+    }
+
+    @Test func outcome() {
+        let note = UpdateNote(version: "1.0", build: 74, news: [], asked: true)
+        #expect(note.outcome(current: 74, refused: nil) == .installed("1.0 (74)"))
+        #expect(note.outcome(current: 73, refused: 74) == .rolledBack("1.0 (74)"))
+        #expect(note.outcome(current: 73, refused: 60) == nil)
+        #expect(note.outcome(current: 75, refused: nil) == nil)
+    }
+}
