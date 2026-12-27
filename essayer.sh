@@ -80,6 +80,8 @@ attendre 482933
 fermer
 
 echo "— Captures"
+# Le verre devient opaque quand la transparence est réduite.
+osascript -l JavaScript -e 'ObjC.import("AppKit"); "Transparence réduite : " + $.NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency'
 capturer encoche-sms --encoche --etape sms
 capturer encoche-mail --encoche --etape mail
 capturer encoche-deux --encoche --etape deux
@@ -88,6 +90,8 @@ capturer encoche-reduit --encoche --etape reduit
 capturer encoche-copie --encoche --etape copie
 capturer encoche-panne --encoche --etape panne
 capturer encoche-verre --encoche --etape sms --verre
+capturer encoche-verre-reduit --encoche --etape reduit --verre
+capturer verre-copie --etape copie --verre
 capturer verre-sms --etape sms --verre
 capturer verre-sms-sombre --etape sms --verre --sombre
 capturer verre-deux --etape deux --verre

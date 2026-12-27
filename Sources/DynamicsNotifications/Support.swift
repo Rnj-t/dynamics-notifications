@@ -38,7 +38,7 @@ struct SourceIcon: View {
                 Image(nsImage: icon).resizable().frame(width: size * Self.bleed, height: size * Self.bleed)
             } else {
                 // Une enveloppe neutre : l'icône de Gmail appartient à Google, et ce dépôt est public.
-                RoundedRectangle(cornerRadius: size * 0.25, style: .continuous).fill(.white)
+                RoundedRectangle(cornerRadius: size * 0.25, style: .continuous).fill(.white).stroke(.black.opacity(0.12), lineWidth: 0.5)
                     .overlay { Image(systemName: source == .gmail ? "envelope.fill" : "message.fill").font(.system(size: size * 0.46)).foregroundStyle(.red) }
             }
         }

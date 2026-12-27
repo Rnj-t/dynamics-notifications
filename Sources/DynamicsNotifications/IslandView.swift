@@ -118,8 +118,14 @@ private struct IslandSurface: ViewModifier {
 }
 
 private enum Palette {
+    /// « .secondary » se lit mal sur le verre sombre.
+    static let quiet = Color.primary.opacity(0.65)
+
     static func green(_ style: IslandStyle) -> Color {
-        style == .dark ? Color(red: 0.19, green: 0.82, blue: 0.35) : Color(nsColor: .systemGreen)
+        let light = NSColor(red: 0.19, green: 0.82, blue: 0.35, alpha: 1), deep = NSColor(red: 0.04, green: 0.42, blue: 0.17, alpha: 1)
+        guard style == .glass else { return Color(nsColor: light) }
+        // Sur le verre clair, le vert de macOS est trop pâle pour du petit texte.
+        return Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? light : deep })
     }
 }
 
@@ -150,7 +156,7 @@ private struct CodeRow: View {
         HStack(spacing: 12) {
             SourceIcon(source: notice.source, size: 48)
             VStack(alignment: .leading, spacing: 0) {
-                Text(notice.sender).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).frame(height: 16)
+                Text(notice.sender).font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.quiet).lineLimit(1).frame(height: 16)
                 Text(notice.code.display).font(.system(size: 26, weight: .bold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
                     .frame(height: 32).accessibilityLabel(notice.code.spelled)
             }
@@ -178,7 +184,7 @@ private struct AlertRow: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(source == .gmail ? "Gmail ne répond plus" : "Messages est illisible").fontWeight(.semibold)
-                Text(source == .gmail ? "Autorise-le de nouveau." : "L’accès a été retiré.").foregroundStyle(.secondary)
+                Text(source == .gmail ? "Autorise-le de nouveau." : "L’accès a été retiré.").foregroundStyle(Palette.quiet)
             }
             .font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 0)

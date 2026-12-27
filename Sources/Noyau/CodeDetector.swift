@@ -54,9 +54,7 @@ public enum CodeDetector {
             // Nombres et mots-clés arrivent dans l'ordre du texte : ne regarder que les voisins, sinon un long mail prend des secondes.
             while firstNear < keywords.count, keywords[firstNear].upperBound < range.lowerBound - reach { firstNear += 1 }
             let keywords = Array(keywords[firstNear...].prefix { $0.lowerBound <= range.upperBound + reach })
-            guard !keywords.isEmpty, isPlausible(range, in: characters),
-                  let distance = keywords.compactMap({ gap(from: $0, to: range) }).min(), distance <= reach,
-                  !isSomethingElse(range, in: characters, keywords: keywords) else { continue }
+            guard let distance = keywords.compactMap({ gap(from: $0, to: range) }).min(), distance <= reach else { continue }
             let raw = String(characters[range])
             var score = reach - distance
             // Après son mot-clé, et à six chiffres : la forme la plus courante.
@@ -68,7 +66,10 @@ public enum CodeDetector {
                 guard distance <= 6 else { continue }
                 score -= 40
             }
-            if score > best?.score ?? .min { best = (score, value) }
+            // Les vérifications sont lentes : les garder pour les nombres qui peuvent encore l'emporter.
+            guard score > best?.score ?? .min, isPlausible(range, in: characters),
+                  !isSomethingElse(range, in: characters, keywords: keywords) else { continue }
+            best = (score, value)
         }
         return best.map { DetectedCode(value: $0.value, validMinutes: minutes) }
     }

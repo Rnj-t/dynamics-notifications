@@ -90,6 +90,9 @@ final class SettingsWindow {
             new.styleMask = [.titled, .closable]
             new.title = "Réglages"
             new.isReleasedWhenClosed = false
+            // La fenêtre n'a pas encore sa taille : centrée maintenant, elle s'ouvrirait de travers.
+            new.layoutIfNeeded()
+            if let size = new.contentView?.fittingSize { new.setContentSize(size) }
             new.center()
             window = new
         }
