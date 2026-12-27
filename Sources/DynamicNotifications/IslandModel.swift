@@ -12,7 +12,8 @@ final class IslandModel: ObservableObject {
     /// Pour les captures : rien ne bouge tout seul.
     var isFrozen = false
 
-    private let settings: Settings
+    let settings: Settings
+    let logos = LogoStore()
     private var timer: Timer?
 
     init(settings: Settings) { self.settings = settings }
@@ -21,6 +22,8 @@ final class IslandModel: ObservableObject {
     @discardableResult
     func receive(_ notice: CodeNotice, now: Date = Date()) -> Bool {
         guard island.receive(notice, now: now) else { return false }
+        // Le code s'affiche sans attendre le logo.
+        if settings.showsLogos, let domain = notice.senderDomain { logos.load(domain) }
         onArrival?()
         refresh()
         announce("Nouveau code de \(notice.sender)")

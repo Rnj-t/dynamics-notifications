@@ -352,3 +352,24 @@ private func mail(_ code: Int) -> String { "From: Exemple <a@exemple.fr>\r\nSubj
         #expect(try AccountStore.loadKey(service: service) == nil)
     }
 }
+
+@Suite struct LogoFinderTests {
+    private func find(_ domain: String, _ records: [String: [String]]) async throws -> Data? {
+        try await LogoFinder(records: { records[$0] ?? [] }, download: { Data($0.absoluteString.utf8) }).find(domain)
+    }
+
+    @Test func remonteAuDomainePrincipal() async throws {
+        let records = ["default._bimi.exemple.fr": ["v=BIMI1; l=https://exemple.fr/logo.svg"]]
+        #expect(try await find("mail.exemple.fr", records) == Data("https://exemple.fr/logo.svg".utf8))
+        #expect(try await find("autre.fr", records) == nil)
+        #expect(try await find("mail.exemple.fr", records.merging(["default._bimi.mail.exemple.fr": ["v=BIMI1; l="]]) { $1 }) == nil, "un refus arrête la recherche")
+    }
+
+    /// Le vrai DNS et un vrai logo, sur la machine de GitHub seulement.
+    @Test func vraiLogo() async throws {
+        guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else { return }
+        let data = try #require(try await LogoFinder().find("paypal.com"))
+        #expect(String(decoding: data, as: UTF8.self).contains("<svg"))
+        #expect(try await LogoFinder().find("absent.exemple.invalid") == nil)
+    }
+}

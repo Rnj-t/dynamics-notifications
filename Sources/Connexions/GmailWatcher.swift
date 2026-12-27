@@ -193,10 +193,10 @@ public final class GmailWatcher {
             // Hors du fil de l'interface : un gros mail ne doit pas la figer.
             let read = await Task.detached(priority: .userInitiated) {
                 let message = MailMessage(mail.content)
-                return message.detectCode().map { ($0, message.sender) }
+                return message.detectCode().map { ($0, message.sender, message.senderDomain) }
             }.value
-            guard let (code, sender) = read else { continue }
-            let notice = CodeNotice(id: "gmail-\(uidValidity)-\(mail.uid)", code: code, sender: sender, source: .gmail, receivedAt: mail.receivedAt)
+            guard let (code, sender, domain) = read else { continue }
+            let notice = CodeNotice(id: "gmail-\(uidValidity)-\(mail.uid)", code: code, sender: sender, senderDomain: domain, source: .gmail, receivedAt: mail.receivedAt)
             onArrival(Arrival(notice: notice, path: path, signalAt: signalAt))
         }
     }

@@ -9,16 +9,25 @@ public struct CodeNotice: Equatable, Identifiable, Sendable {
     public let code: DetectedCode
     /// Qui l'envoie, par exemple « Doctolib » ou « +33 6 00 00 00 00 ».
     public let sender: String
+    /// Son domaine, seulement si Gmail a vérifié qu'il vient bien de lui. Sert à trouver son logo.
+    public let senderDomain: String?
     public let source: NoticeSource
     public let receivedAt: Date
 
-    public init(id: String, code: DetectedCode, sender: String, source: NoticeSource, receivedAt: Date) {
+    public init(id: String, code: DetectedCode, sender: String, senderDomain: String? = nil, source: NoticeSource, receivedAt: Date) {
         self.id = id
         self.code = code
         self.sender = sender
+        self.senderDomain = senderDomain
         self.source = source
         self.receivedAt = receivedAt
     }
+
+    /// La première lettre ou le premier chiffre de l'expéditeur.
+    public var senderInitial: String { sender.first { $0.isLetter || $0.isNumber }.map { String($0).uppercased() } ?? "?" }
+
+    /// Toujours la même couleur pour un même expéditeur, même après une relance.
+    public func senderColor(among count: Int) -> Int { sender.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 9973 } % count }
 
     /// Vrai si le message annonce sa durée. Sinon, l'app n'en montre pas : elle serait inventée.
     public var hasKnownExpiry: Bool { code.validMinutes != nil }
