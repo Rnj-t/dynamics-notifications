@@ -28,6 +28,8 @@ enum Installer {
         // Une app sans icône dans le Dock reste parfois derrière le Finder : le temps d'installer, c'est une app ordinaire.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        // Même si macOS laisse le Finder devant, l'alerte reste visible au-dessus de sa fenêtre.
+        alert.window.level = .floating
         guard alert.runModal() == .alertFirstButtonReturn else { return NSApp.terminate(nil) }
         do {
             try install()

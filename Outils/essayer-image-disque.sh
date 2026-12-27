@@ -51,7 +51,7 @@ open "$volume/$nom.app"
 patienter "l'app de l'image ne démarre pas" tourne "$volume/$nom.app"
 sleep 2
 screencapture -x dist/image-proposition.png
-"$travail/accepter" || echouer "aucune alerte"
+"$travail/accepter" || echouer "alerte absente ou cachée"
 patienter "l'app ne s'est pas installée" tourne "$installee"
 sleep 1
 if tourne "$volume/$nom.app"; then echouer "l'app de l'image tourne encore"; fi
@@ -64,7 +64,7 @@ open -n "$volume/$nom.app"
 patienter "l'app de l'image ne démarre pas" tourne "$volume/$nom.app"
 sleep 2
 screencapture -x dist/image-remplacer.png
-"$travail/accepter" || echouer "aucune alerte"
+"$travail/accepter" || echouer "alerte absente ou cachée"
 patienter "l'ancienne version est toujours là" test ! -e "$installee/Contents/Resources/ancienne"
 patienter "la nouvelle version ne démarre pas" tourne "$installee"
 codesign --verify --strict "$installee"
@@ -76,10 +76,11 @@ rm -rf "${installee:?}"
 
 echo "— Fenêtre en sombre"
 osascript -e "tell application \"Finder\" to close every window"
-defaults write -g AppleInterfaceStyle Dark
-killall Finder
-sleep 3
+sombre() { osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"; }
+sombre true
+[ "$(defaults read -g AppleInterfaceStyle)" = Dark ]
+sleep 2
 ouvrir_fenetre
 screencapture -x dist/image-sombre.png
-defaults delete -g AppleInterfaceStyle
+sombre false
 echo "Tout est bon"
