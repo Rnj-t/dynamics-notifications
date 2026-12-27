@@ -11,7 +11,12 @@ enum Installer {
         return (try? Bundle.main.bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true
     }
 
-    static func run() {
+    /// Au tour suivant : tant que le démarrage n'est pas fini, macOS ne donne pas le clavier à l'app, et l'alerte resterait grise.
+    static func start() {
+        RunLoop.main.perform { MainActor.assumeIsolated { run() } }
+    }
+
+    private static func run() {
         let alert = NSAlert()
         alert.messageText = "Installer dans Applications ?"
         alert.informativeText = "L’app est ouverte sans être installée. Elle doit être dans le dossier Applications pour garder ses autorisations."

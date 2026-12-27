@@ -22,7 +22,7 @@ swiftc -O Outils/entree.swift -o "$travail/entree"
 swiftc -O Outils/survoler.swift -o "$travail/survoler"
 milieu=$(($(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.mainScreen.frame.size.width') / 2))
 # Lancée par un script, l'app n'a pas le clavier : un clic sur le texte de l'alerte le lui donne, puis Entrée choisit le bouton principal.
-accepter() { "$travail/survoler" "$milieu" 285 clic; sleep 0.5; "$travail/entree"; }
+accepter() { "$travail/survoler" "$milieu" 285 clic; sleep 0.5; echo "Au premier plan : $(lsappinfo info -only name "$(lsappinfo front)")"; "$travail/entree"; }
 
 echo "— Contenu"
 hdiutil attach "$image" -noautoopen >/dev/null
