@@ -1,0 +1,17 @@
+name: Mesure des logos
+on:
+  push:
+    branches: [claude/youthful-meitner-icavx6]
+    paths: [Outils/mesurer-logos.swift, .github/workflows/mesure-logos.yml]
+permissions:
+  contents: read
+jobs:
+  mesurer:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - run: cp Outils/mesurer-logos.swift "$RUNNER_TEMP/main.swift" && swiftc -O "$RUNNER_TEMP/main.swift" -o "$RUNNER_TEMP/mesurer"
+      - run: '"$RUNNER_TEMP/mesurer"; echo "--- second passage"; "$RUNNER_TEMP/mesurer" | grep RESUME'
