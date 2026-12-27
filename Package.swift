@@ -10,6 +10,7 @@ var targets: [Target] = [
 targets += [
     .target(name: "Connexions", dependencies: ["Noyau"]),
     .testTarget(name: "ConnexionsTests", dependencies: ["Connexions", "Noyau"]),
+    .executableTarget(name: "DynamicsNotifications", dependencies: ["Connexions", "Noyau"]),
     .executableTarget(name: "Prototype", dependencies: ["Connexions", "Noyau"]),
 ]
 #endif

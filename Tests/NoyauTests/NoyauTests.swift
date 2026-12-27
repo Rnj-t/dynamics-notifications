@@ -183,34 +183,127 @@ private func sample(_ id: String, _ value: String = "482913", at offset: TimeInt
         island.dismiss(id: "renvoi")
         #expect(island.notices.map(\.id) == ["2", "1"])
     }
+
+    @Test func copieAutomatique() {
+        var island = Island()
+        island.receive(sample("a"), now: t0)
+        island.confirm(id: "a")
+        #expect(island.confirmedID == "a")
+        #expect(island.phase == .expanded([sample("a")]), "le code reste affiché")
+        island.advance(to: t0 + 6)
+        #expect(island.phase == .compact(sample("a")))
+        island.hover(true, now: t0 + 20)
+        #expect(island.confirmedID == nil, "au survol, on peut le recopier")
+    }
+
+    @Test func deuxCodesCopiesSeuls() {
+        var island = Island()
+        island.receive(sample("a", "111111"), now: t0)
+        island.confirm(id: "a")
+        island.receive(sample("b", "222222"), now: t0 + 1)
+        #expect(island.confirmedID == nil)
+        island.confirm(id: "b")
+        #expect(island.confirmedID == "b", "le dernier reçu")
+        island.confirm(id: "inconnu")
+        #expect(island.confirmedID == "b")
+    }
+
+    @Test func sourceCoupee() {
+        var island = Island()
+        island.warn(.gmail, now: t0)
+        #expect(island.phase == .alert(.gmail))
+        #expect(island.nextChange == t0 + 6)
+        island.receive(sample("a"), now: t0 + 1)
+        #expect(island.phase == .expanded([sample("a")]), "un code passe avant l'alerte")
+        island.advance(to: t0 + 7)
+        #expect(island.phase == .compact(sample("a")))
+        #expect(island.nextChange == t0 + 600, "l'alerte ne revient pas")
+    }
+
+    @Test func alerteSousLePointeur() {
+        var island = Island()
+        island.warn(.messages, now: t0)
+        island.hover(true, now: t0 + 1)
+        island.advance(to: t0 + 60)
+        #expect(island.phase == .alert(.messages))
+        #expect(island.nextChange == nil)
+        island.hover(false, now: t0 + 60)
+        island.advance(to: t0 + 61)
+        #expect(island.phase == .idle)
+    }
+}
+
+@Suite struct DisplayTests {
+    private let air = ConnectedScreen(id: "air", hasNotch: true, isMain: true)
+    private let desk = ConnectedScreen(id: "bureau", hasNotch: false, isMain: false)
+
+    @Test func parDefaut() {
+        let prefs = DisplayPreferences()
+        #expect(prefs.targets(among: [air, desk], pointer: nil) == ["air", "bureau"])
+        #expect(prefs.style(air) == .dark)
+        #expect(prefs.style(desk) == .glass)
+    }
+
+    @Test func ecranChoisi() {
+        let prefs = DisplayPreferences(choices: ["air": .init(isOn: false), "bureau": .init(style: .dark)])
+        #expect(prefs.targets(among: [air, desk], pointer: "air") == ["bureau"])
+        #expect(prefs.style(desk) == .dark)
+        #expect(prefs.targets(among: [air], pointer: nil) == ["air"], "l'écran choisi est débranché : l'écran principal prend le relais")
+        #expect(prefs.targets(among: [], pointer: nil).isEmpty, "Mac fermé")
+    }
+
+    @Test func ecranDuPointeur() {
+        let prefs = DisplayPreferences(followsPointer: true, choices: ["bureau": .init(isOn: false)])
+        #expect(prefs.targets(among: [air, desk], pointer: "bureau") == ["bureau"])
+        #expect(prefs.targets(among: [air, desk], pointer: nil) == ["air"])
+    }
 }
 
 @Suite struct LayoutTests {
     private let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
     private func notched(_ screen: CGRect) -> IslandLayout {
         IslandLayout(screen: screen, left: CGRect(x: screen.minX, y: screen.maxY - 32, width: 645, height: 32),
-                     right: CGRect(x: screen.minX + 825, y: screen.maxY - 32, width: 645, height: 32), topInset: 32, menuBarHeight: 33)
+                     right: CGRect(x: screen.minX + 825, y: screen.maxY - 32, width: 645, height: 32), topInset: 32)
     }
 
     @Test func encoche() {
         let layout = notched(screen)
         #expect(layout.notch == CGRect(x: 645, y: 924, width: 180, height: 32))
-        #expect(layout.compact(wing: 80) == CGRect(x: 565, y: 924, width: 340, height: 32))
-        let open = layout.expanded(content: CGSize(width: 380, height: 100))
-        #expect(open == CGRect(x: 545, y: 824, width: 380, height: 132))
-        #expect(layout.compact(wing: 5000).minX == 0)
+        #expect(layout.frame(.hidden, .dark) == layout.notch)
+        #expect(layout.frame(.compact, .dark) == CGRect(x: 569, y: 924, width: 332, height: 32))
+        #expect(layout.frame(.open(rows: 1), .dark) == CGRect(x: 555, y: 858, width: 360, height: 98))
+        #expect(layout.frame(.open(rows: 2), .dark).height == 156)
+        #expect(layout.isAttached(.open(rows: 1), .dark))
+    }
+
+    @Test func encocheEnVerre() {
+        let layout = notched(screen)
+        let open = layout.frame(.open(rows: 1), .glass)
+        #expect(open.size == CGSize(width: 360, height: 76))
+        #expect(open.maxY == 918, "sous l'encoche, qui ne doit rien masquer")
+        #expect(!layout.isAttached(.open(rows: 1), .glass))
+        #expect(layout.isAttached(.compact, .glass))
+    }
+
+    @Test func grandeEncoche() {
+        // En « Texte plus grand », l'encoche occupe plus de points : la durée doit rester lisible à côté.
+        let layout = IslandLayout(screen: CGRect(x: 0, y: 0, width: 1024, height: 665), left: CGRect(x: 0, y: 627, width: 390, height: 38),
+                                  right: CGRect(x: 634, y: 627, width: 390, height: 38), topInset: 38)
+        #expect(layout.frame(.open(rows: 1), .dark).width == 424)
     }
 
     @Test func deuxiemeEcranAGauche() {
         let layout = notched(screen.offsetBy(dx: -1470, dy: 200))
-        #expect(layout.notch?.midX == -735)
-        #expect(layout.expanded(content: CGSize(width: 380, height: 100)).maxY == 1156)
+        #expect(layout.frame(.open(rows: 1), .dark).midX == -735)
+        #expect(layout.frame(.open(rows: 1), .dark).maxY == 1156)
     }
 
     @Test func sansEncoche() {
-        let layout = IslandLayout(screen: CGRect(x: 0, y: 0, width: 1920, height: 1080), left: nil, right: nil, topInset: 0, menuBarHeight: 24)
+        let layout = IslandLayout(screen: CGRect(x: 0, y: 0, width: 1920, height: 1080), left: nil, right: nil, topInset: 0)
         #expect(layout.notch == nil)
-        #expect(layout.expanded(content: CGSize(width: 380, height: 100)).midX == 960)
-        #expect(layout.compact(wing: 80).maxY < 1080)
+        for style in IslandStyle.allCases {
+            #expect(layout.frame(.open(rows: 1), style) == CGRect(x: 780, y: 998, width: 360, height: 76))
+            #expect(layout.frame(.compact, style) == CGRect(x: 886, y: 1042, width: 148, height: 32))
+        }
     }
 }

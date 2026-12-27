@@ -10,6 +10,8 @@ public struct Island: Equatable, Sendable {
         /// Le panneau ouvert, le code le plus récent d'abord.
         case expanded([CodeNotice])
         case copied(CodeNotice)
+        /// Une source ne répond plus.
+        case alert(NoticeSource)
     }
 
     /// Le temps de lire un code et de cliquer.
@@ -19,6 +21,9 @@ public struct Island: Equatable, Sendable {
 
     public private(set) var notices: [CodeNotice] = []
     private var seen: [String: Date] = [:]
+    /// Le code que l'app vient de copier seule : son bouton le dit tant que le panneau est ouvert.
+    public private(set) var confirmedID: String?
+    private var alert: (source: NoticeSource, until: Date)?
     private var openUntil: Date?
     private var copied: (notice: CodeNotice, until: Date)?
     private var isHovered = false
@@ -27,6 +32,7 @@ public struct Island: Equatable, Sendable {
 
     public static func == (a: Island, b: Island) -> Bool {
         a.notices == b.notices && a.seen == b.seen && a.openUntil == b.openUntil && a.isHovered == b.isHovered
+            && a.confirmedID == b.confirmedID && a.alert?.source == b.alert?.source && a.alert?.until == b.alert?.until
             && a.copied?.notice == b.copied?.notice && a.copied?.until == b.copied?.until
     }
 
@@ -43,6 +49,7 @@ public struct Island: Equatable, Sendable {
         notices = Array(notices.prefix(Self.maximum))
         openUntil = now.addingTimeInterval(Self.openDuration)
         copied = nil
+        confirmedID = nil
         return true
     }
 
@@ -51,6 +58,7 @@ public struct Island: Equatable, Sendable {
         // En sortant, refermer vite plutôt que d'un coup : le pointeur dépasse souvent sans le vouloir.
         if !inside, openUntil != nil { openUntil = now.addingTimeInterval(0.6) }
         if inside, !notices.isEmpty { openUntil = now.addingTimeInterval(0.6) }
+        if !inside, let source = alert?.source { alert = (source, now.addingTimeInterval(0.6)) }
         advance(to: now)
     }
 
@@ -63,6 +71,19 @@ public struct Island: Equatable, Sendable {
         return notice
     }
 
+    /// Copié sans clic : le code reste dans l'encoche, pour le recopier au besoin.
+    public mutating func confirm(id: String) {
+        if notices.contains(where: { $0.id == id }) { confirmedID = id }
+    }
+
+    /// Montré une fois. Un code passe avant : lui seul presse.
+    public mutating func warn(_ source: NoticeSource, now: Date) {
+        advance(to: now)
+        alert = (source, now.addingTimeInterval(Self.openDuration))
+    }
+
+    public mutating func dismissAlert() { alert = nil }
+
     public mutating func dismiss(id: String) {
         notices.removeAll { $0.id == id }
         if notices.isEmpty { openUntil = nil }
@@ -72,13 +93,15 @@ public struct Island: Equatable, Sendable {
         notices.removeAll { $0.expiresAt <= now }
         if let end = copied?.until, end <= now { copied = nil }
         if notices.isEmpty || (!isHovered && openUntil.map { $0 <= now } == true) { openUntil = nil }
+        if openUntil == nil { confirmedID = nil }
+        if let end = alert?.until, end <= now, !isHovered || !notices.isEmpty { alert = nil }
         // Un message périmé ne reviendra pas : `receive` le refuserait de toute façon.
         seen = seen.filter { $0.value > now }
     }
 
     public var phase: Phase {
         if let copied { return .copied(copied.notice) }
-        guard let latest = notices.first else { return .idle }
+        guard let latest = notices.first else { return alert.map { .alert($0.source) } ?? .idle }
         return openUntil != nil ? .expanded(notices) : .compact(latest)
     }
 
@@ -87,6 +110,7 @@ public struct Island: Equatable, Sendable {
         var dates = notices.map(\.expiresAt)
         if let copied { dates.append(copied.until) }
         if let openUntil, !isHovered { dates.append(openUntil) }
+        if let alert, !isHovered || !notices.isEmpty { dates.append(alert.until) }
         return dates.min()
     }
 }

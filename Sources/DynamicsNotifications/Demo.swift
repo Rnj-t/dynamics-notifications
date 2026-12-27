@@ -1,0 +1,80 @@
+import AppKit
+import Noyau
+import SwiftUI
+
+/// `--demo` : des codes inventés sur un faux fond, pour les captures. Ni Gmail, ni Messages, ni les vrais réglages ne sont lus.
+/// `--etape` choisit ce qui est montré, `--encoche` dessine celle du MacBook Air, `--verre` et `--noir` imposent un style, `--sombre` l'apparence.
+@MainActor
+enum Demo {
+    static let isOn = Arguments.contains("--demo")
+    static let hasNotch = isOn && Arguments.contains("--encoche")
+    private static var windows: [NSWindow] = []
+
+    static var store: UserDefaults {
+        let name = "app.dynamicsnotifications.demo"
+        UserDefaults().removePersistentDomain(forName: name)
+        return UserDefaults(suiteName: name)!
+    }
+
+    static func start(model: IslandModel, settings: Settings, showSettings: () -> Void) {
+        if Arguments.contains("--sombre") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+        showBackdrop()
+        for screen in Screen.all {
+            if Arguments.contains("--verre") { settings.display.choices[screen.info.id] = .init(style: .glass) }
+            if Arguments.contains("--noir") { settings.display.choices[screen.info.id] = .init(style: .dark) }
+        }
+        model.isFrozen = true
+        let sms = notice("sms", "482913", "Banque Lumen", .messages, minutes: 10, age: 0), mail = notice("mail", "730164", "Atelier Vélo", .gmail, minutes: 4, age: 30)
+        switch Arguments.value("--etape") {
+        case "mail": model.receive(mail)
+        case "deux":
+            model.receive(mail)
+            model.receive(sms)
+        case "auto":
+            model.receive(sms)
+            model.confirm("sms")
+        case "copie":
+            model.receive(sms)
+            model.copy("sms")
+        case "reduit":
+            // Arrivé il y a dix secondes : le panneau s'est déjà refermé.
+            model.receive(notice("sms", "482913", "Banque Lumen", .messages, minutes: 10, age: 10), now: Date() - 10)
+            model.isFrozen = false
+            model.refresh()
+        case "panne": model.warn(.gmail)
+        case "reglages": showSettings()
+        default: model.receive(sms)
+        }
+    }
+
+    private static func notice(_ id: String, _ code: String, _ sender: String, _ source: NoticeSource, minutes: Int, age: TimeInterval) -> CodeNotice {
+        CodeNotice(id: id, code: DetectedCode(value: code, validMinutes: minutes), sender: sender, source: source, receivedAt: Date() - age)
+    }
+
+    private static func showBackdrop() {
+        guard let screen = NSScreen.main, let path = Arguments.value("--fond"), let image = NSImage(contentsOfFile: path) else { return }
+        show(screen.frame, level: .normal) { Image(nsImage: image).resizable().scaledToFill() }
+        guard hasNotch else { return }
+        // L'encoche réelle cache tout ce qui passe dessous.
+        show(CGRect(x: screen.frame.midX - 90, y: screen.frame.maxY - 32, width: 180, height: 32), level: NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)) {
+            UnevenRoundedRectangle(bottomLeadingRadius: 12, bottomTrailingRadius: 12, style: .continuous).fill(.black)
+        }
+    }
+
+    private static func show(_ frame: CGRect, level: NSWindow.Level, @ViewBuilder content: () -> some View) {
+        let window = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let view = NSHostingView(rootView: content().ignoresSafeArea())
+        view.sizingOptions = []
+        window.contentView = view
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.level = level
+        window.ignoresMouseEvents = true
+        window.hidesOnDeactivate = false
+        window.isReleasedWhenClosed = false
+        window.setFrame(frame, display: true)
+        window.orderFrontRegardless()
+        windows.append(window)
+    }
+}
