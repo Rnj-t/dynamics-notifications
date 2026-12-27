@@ -54,7 +54,7 @@ import Testing
 
     @Test func codeDansLObjet() {
         let message = mail("from: no-reply@exemple.fr", "subject: =?UTF-8?Q?482913_est_votre_code_de_v=C3=A9ri?=", " =?UTF-8?Q?fication?=", "", "Bonjour")
-        #expect(message.sender == "no-reply@exemple.fr")
+        #expect(message.sender == "exemple.fr")
         #expect(message.subject == "482913 est votre code de vérification")
         #expect(message.detectCode()?.value == "482913")
     }

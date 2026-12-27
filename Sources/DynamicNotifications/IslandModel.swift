@@ -4,8 +4,7 @@ import Noyau
 /// Ce que montrent les écrans, tous ensemble : un code copié sur l'un disparaît des autres.
 @MainActor
 final class IslandModel: ObservableObject {
-    @Published private(set) var phase = Island.Phase.idle
-    @Published private(set) var confirmedID: String?
+    @Published private(set) var island = Island()
     /// Un nouveau code ou une alerte : choisir les écrans.
     var onArrival: (() -> Void)?
     var onChange: (() -> Void)?
@@ -14,7 +13,6 @@ final class IslandModel: ObservableObject {
     var isFrozen = false
 
     private let settings: Settings
-    private var island = Island()
     private var timer: Timer?
 
     init(settings: Settings) { self.settings = settings }
@@ -28,22 +26,22 @@ final class IslandModel: ObservableObject {
         announce("Nouveau code de \(notice.sender)")
         if settings.copiesAutomatically {
             Clipboard.copy(notice.code)
-            Task {
-                // Le temps de voir le code, puis le bouton qui confirme.
-                try? await Task.sleep(for: .seconds(0.65))
-                confirm(notice.id)
-            }
+            island.confirm(id: notice.id, now: now)
+            refresh()
         }
         return true
     }
 
-    func confirm(_ id: String) {
-        island.confirm(id: id)
-        refresh()
+    /// Pour les captures : un moment précis, figé.
+    func freeze(_ island: Island) {
+        isFrozen = true
+        self.island = island
+        onArrival?()
+        onChange?()
     }
 
-    func copy(_ id: String) {
-        guard let notice = island.copy(id: id, now: Date()) else { return }
+    func copy(_ id: String, staysOpen: Bool) {
+        guard let notice = island.copy(id: id, staysOpen: staysOpen, now: Date()) else { return }
         Clipboard.copy(notice.code)
         announce("Code copié")
         refresh()
@@ -70,10 +68,9 @@ final class IslandModel: ObservableObject {
     func refresh() {
         timer?.invalidate()
         timer = nil
-        if !isFrozen || phase == .idle { island.advance(to: Date()) }
-        if phase != island.phase { phase = island.phase }
-        if confirmedID != island.confirmedID { confirmedID = island.confirmedID }
-        if !isFrozen, let next = island.nextChange {
+        guard !isFrozen else { return }
+        island.advance(to: Date())
+        if let next = island.nextChange {
             // Un peu après l'heure prévue : juste avant, `advance` ne changerait rien.
             timer = Timer.scheduledTimer(withTimeInterval: max(0, next.timeIntervalSinceNow) + 0.02, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated { self?.refresh() }
@@ -86,16 +83,5 @@ final class IslandModel: ObservableObject {
     private func announce(_ text: String) {
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
-    }
-}
-
-extension Island.Phase {
-    var form: IslandLayout.Form {
-        switch self {
-        case .idle: .hidden
-        case .compact, .copied: .compact
-        case .expanded(let notices): .open(rows: notices.count)
-        case .alert: .open(rows: 1)
-        }
     }
 }

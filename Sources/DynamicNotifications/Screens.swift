@@ -23,14 +23,14 @@ struct Screen {
     }
 
     private static func layout(of screen: NSScreen) -> IslandLayout {
-        let frame = screen.frame
+        let frame = screen.frame, menuBar = max(0, frame.maxY - screen.visibleFrame.maxY)
         if Demo.hasNotch, screen.auxiliaryTopLeftArea == nil {
             // Les machines de GitHub n'ont pas d'encoche : celle du MacBook Air, pour les captures.
             let width = (frame.width - 180) / 2, y = frame.maxY - 32
             return IslandLayout(screen: frame, left: CGRect(x: frame.minX, y: y, width: width, height: 32),
-                                right: CGRect(x: frame.maxX - width, y: y, width: width, height: 32), topInset: 32)
+                                right: CGRect(x: frame.maxX - width, y: y, width: width, height: 32), topInset: 32, menuBar: menuBar)
         }
-        return IslandLayout(screen: frame, left: screen.auxiliaryTopLeftArea, right: screen.auxiliaryTopRightArea, topInset: screen.safeAreaInsets.top)
+        return IslandLayout(screen: frame, left: screen.auxiliaryTopLeftArea, right: screen.auxiliaryTopRightArea, topInset: screen.safeAreaInsets.top, menuBar: menuBar)
     }
 
     /// Le numéro d'un écran change quand on le rebranche. Son UUID, non.

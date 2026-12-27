@@ -23,28 +23,53 @@ enum Demo {
             if Arguments.contains("--verre") { settings.display.choices[screen.info.id] = .init(style: .glass) }
             if Arguments.contains("--noir") { settings.display.choices[screen.info.id] = .init(style: .dark) }
         }
-        model.isFrozen = true
-        let sms = notice("sms", "482913", "Banque Lumen", .messages, minutes: 10, age: 0), mail = notice("mail", "730164", "Atelier Vélo", .gmail, minutes: 4, age: 30)
+        let now = Date()
+        let sms = notice("sms", "482913", "Banque Lumen", .messages, minutes: 10, age: 10), mail = notice("mail", "730164", "Atelier Vélo", .gmail, minutes: 10, age: 370)
+        /// Les codes arrivent, puis `then` amène au moment voulu.
+        func freeze(_ notices: CodeNotice..., then: (inout Island) -> Void = { _ in }) {
+            var island = Island()
+            notices.forEach { island.receive($0, now: now - 10) }
+            then(&island)
+            model.freeze(island)
+        }
+        func copied(after seconds: TimeInterval) -> (inout Island) -> Void {
+            { island in
+                _ = island.copy(id: "sms", staysOpen: !hasNotch, now: now - 5)
+                island.advance(to: now - 5 + seconds)
+            }
+        }
+        let compact: (inout Island) -> Void = { $0.advance(to: now) }
         switch Arguments.value("--etape") {
-        case "mail": model.receive(mail)
-        case "deux":
+        case "mail": freeze(mail)
+        case "deux": freeze(mail, sms)
+        case "trois": freeze(notice("tri", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 200), mail, sms)
+        case "sans-duree": freeze(notice("sms", "482913", "Banque Lumen", .messages, minutes: nil, age: 10))
+        case "auto": freeze(sms) {
+            $0.confirm(id: "sms", now: now - 10)
+            $0.advance(to: now - 8)
+        }
+        case "copie": freeze(mail, sms, then: copied(after: 0.7))
+        case "retour": freeze(mail, sms, then: copied(after: 1.4))
+        case "coche": freeze(mail, sms, then: copied(after: 2.1))
+        case "reduit": freeze(sms, then: compact)
+        case "reduit-deux": freeze(mail, sms, then: compact)
+        case "reduit-long": freeze(mail, sms, notice("long", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 10), then: compact)
+        case "reduit-sans-duree": freeze(notice("sms", "482913", "Banque Lumen", .messages, minutes: nil, age: 10), then: compact)
+        case "reduit-copie": freeze(mail, sms) {
+            $0.confirm(id: "sms", now: now - 10)
+            $0.advance(to: now)
+        }
+        // Rien n'est figé : le pointeur et les clics agissent, comme dans la vraie app.
+        case "joue":
             model.receive(mail)
             model.receive(sms)
-        case "auto":
-            model.receive(sms)
-            model.confirm("sms")
-        case "copie":
-            model.receive(sms)
-            model.copy("sms")
-        case "reduit":
-            // Arrivé il y a dix secondes : le panneau s'est déjà refermé.
-            model.receive(notice("sms", "482913", "Banque Lumen", .messages, minutes: 10, age: 10), now: Date() - 10)
-            model.isFrozen = false
-            model.refresh()
-        case "panne": model.warn(.gmail)
+        case "panne":
+            var island = Island()
+            island.warn(.gmail, now: now)
+            model.freeze(island)
         case "reglages": showSettings()
         case let name? where steps[name] != nil: showConnection(steps[name]!)
-        default: model.receive(sms)
+        default: freeze(sms)
         }
     }
 
@@ -61,7 +86,7 @@ enum Demo {
         return url
     }
 
-    private static func notice(_ id: String, _ code: String, _ sender: String, _ source: NoticeSource, minutes: Int, age: TimeInterval) -> CodeNotice {
+    private static func notice(_ id: String, _ code: String, _ sender: String, _ source: NoticeSource, minutes: Int?, age: TimeInterval) -> CodeNotice {
         CodeNotice(id: id, code: DetectedCode(value: code, validMinutes: minutes), sender: sender, source: source, receivedAt: Date() - age)
     }
 

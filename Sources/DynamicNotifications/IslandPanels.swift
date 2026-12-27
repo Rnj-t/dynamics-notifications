@@ -15,7 +15,7 @@ private final class IslandPanel: NSPanel {
     init(screen: Screen, style: IslandStyle, model: IslandModel) {
         layout = screen.layout
         self.style = style
-        let largest = screen.layout.frame(.open(rows: 3), style), shadow: CGFloat = 60
+        let largest = screen.layout.largest(style), shadow: CGFloat = 60
         let frame = CGRect(x: largest.minX - shadow, y: largest.minY - shadow, width: largest.width + 2 * shadow, height: screen.frame.maxY - largest.minY + shadow)
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false
@@ -29,7 +29,7 @@ private final class IslandPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         // Autour du dessin, les clics vont à l'app du dessous.
         ignoresMouseEvents = true
-        let view = FirstClickView(rootView: IslandView(model: model, layout: screen.layout, style: style))
+        let view = FirstClickView(rootView: IslandView(model: model, layout: screen.layout, style: style, window: frame))
         view.sizingOptions = []
         contentView = view
         setFrame(frame, display: false)
@@ -86,7 +86,7 @@ final class IslandPanels {
     }
 
     private func update() {
-        guard model.phase != .idle else {
+        guard !model.island.isIdle else {
             stopTracking()
             guard closing == nil, panels.values.contains(where: \.isVisible) else { return }
             closing = Task {
@@ -129,11 +129,12 @@ final class IslandPanels {
     }
 
     private func followPointer() {
-        let pointer = NSEvent.mouseLocation, form = model.phase.form
+        let pointer = NSEvent.mouseLocation
         var inside = false
         for panel in panels.values {
             // Un point de plus : tout en haut de l'écran, le pointeur est juste au bord du dessin.
-            let over = panel.layout.frame(form, panel.style).insetBy(dx: -1, dy: -1).contains(pointer)
+            let phase = model.island.phase(isAttached: panel.layout.isAttached(panel.style))
+            let over = phase != .idle && panel.layout.frame(phase, panel.style).insetBy(dx: -1, dy: -1).contains(pointer)
             panel.ignoresMouseEvents = !over
             inside = inside || over
         }
