@@ -180,7 +180,7 @@ private struct NotchIsland: View {
                     .accessibilityLabel(notice.code.spelled)
                     .place(CGRect(x: isTrailing ? right - width : left + (row == nil ? 28 : 48), y: row == nil ? 0 : top + 16, width: width, height: row == nil ? rect.height : 28),
                            isTrailing ? .trailing : .leading)
-                    .transition(.fade(in: 0.2, out: 0.1))
+                    .transition(.fade(in: 0.2, out: 0.06))
             }
             if place == .compact, case .compact(let notices, _) = phase, notices.count > 1 {
                 // À gauche du code, du côté de l'encoche.
@@ -195,7 +195,7 @@ private struct NotchIsland: View {
             if place == .returning || place == .checked {
                 HStack(spacing: 4) {
                     Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                    if place == .returning { Text("Copié").font(.system(size: 13, weight: .semibold)).fixedSize().transition(.fade(in: 0.1, out: 0.1)) }
+                    if place == .returning { Text("Copié").font(.system(size: 13, weight: .semibold)).fixedSize().transition(.fade(in: 0.1, out: 0.06)) }
                 }
                 .foregroundStyle(Palette.green(.dark))
                 .place(CGRect(x: right - 80, y: 0, width: 80, height: rect.height), .trailing)
@@ -305,6 +305,8 @@ private struct Drop: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .modifier(DropSurface(style: style))
+        // La goutte se déplace d'un bloc, bouton compris.
+        .geometryGroup()
     }
 }
 
@@ -578,12 +580,26 @@ private struct CodeFont: ViewModifier, Animatable {
     }
 }
 
+/// Anime la place comme la forme de l'encoche, image par image : sinon, l'icône prend du retard sur le bord.
+private struct Place: ViewModifier, Animatable {
+    var rect: CGRect
+    let alignment: Alignment
+    var animatableData: CGRect.AnimatableData {
+        get { rect.animatableData }
+        set { rect.animatableData = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.frame(width: max(0, rect.width), height: max(0, rect.height), alignment: alignment).offset(x: rect.minX, y: rect.minY)
+    }
+}
+
 private extension View {
     func codeFont(size: CGFloat, weight: Font.Weight) -> some View { modifier(CodeFont(size: size, weight: weight)) }
 
     /// À une place fixe, comptée depuis le coin haut gauche.
     func place(_ rect: CGRect, _ alignment: Alignment = .center) -> some View {
-        frame(width: max(0, rect.width), height: max(0, rect.height), alignment: alignment).offset(x: rect.minX, y: rect.minY)
+        modifier(Place(rect: rect, alignment: alignment))
     }
 }
 
