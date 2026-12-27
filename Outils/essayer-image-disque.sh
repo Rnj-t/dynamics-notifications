@@ -46,16 +46,21 @@ screencapture -x dist/image-installee.png
 fermer
 rm -rf "${installee:?}"
 
-echo "— Ouverte sans la glisser"
-open "$volume/$nom.app"
-patienter "l'app de l'image ne démarre pas" tourne "$volume/$nom.app"
-sleep 2
-screencapture -x dist/image-proposition.png
-"$travail/accepter" || echouer "alerte absente ou cachée"
-patienter "l'app ne s'est pas installée" tourne "$installee"
-sleep 1
-if tourne "$volume/$nom.app"; then echouer "l'app de l'image tourne encore"; fi
-codesign --verify --strict "$installee"
+# Plusieurs fois : la réouverture dépend du moment où macOS oublie la copie qui vient de se fermer.
+for tour in 1 2 3 4 5; do
+  echo "— Ouverte sans la glisser ($tour)"
+  if [ -e "$installee" ]; then fermer; rm -rf "${installee:?}"; fi
+  open "$volume/$nom.app"
+  patienter "l'app de l'image ne démarre pas" tourne "$volume/$nom.app"
+  sleep 2
+  screencapture -x dist/image-proposition.png
+  "$travail/accepter" || echouer "alerte absente ou cachée"
+  patienter "l'app n'est pas copiée" codesign --verify --strict "$installee"
+  patienter "l'app copiée ne s'ouvre pas" tourne "$installee"
+  sleep 2
+  tourne "$installee" || echouer "l'app copiée s'est refermée"
+  if tourne "$volume/$nom.app"; then echouer "l'app de l'image tourne encore"; fi
+done
 
 echo "— Remplace une version ouverte, sans toucher aux réglages"
 defaults write app.dynamicnotifications essai -string garde
