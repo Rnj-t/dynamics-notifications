@@ -135,7 +135,16 @@ mouvement
 defaults write com.apple.universalaccess reduceMotion -bool false || echo "Réglage refusé : rien ne sera animé"
 sleep 1
 mouvement
-filmer() { screencapture -v -V 6 -x -R "$((milieu - 300)),0,600,300" "dist/$1.mov" & film=$!; sleep 1.5; }
+filmer() { screencapture -v -V "${2:-6}" -x -R "$((milieu - 300)),0,600,300" "dist/$1.mov" & film=$!; sleep 1.5; }
+for forme in encoche noir verre; do
+  echo "— Arrivée, réduction et départ : $forme"
+  "$travail/survoler" 20 500
+  open -n "$app" --args --demo --$forme --etape parcours --fond "$PWD/Outils/fond.svg"
+  filmer parcours-$forme 15
+  wait $film
+  screencapture -x -R "$((milieu - 300)),0,600,200" "dist/parcours-$forme-fin.png"
+  fermer
+done
 echo "— Autour de l'encoche : copier, puis rouvrir au survol"
 "$travail/survoler" 20 500
 open -n "$app" --args --demo --encoche --etape joue --fond "$PWD/Outils/fond.svg"
@@ -173,8 +182,8 @@ capturer encoche-reduit-mail --encoche --etape reduit-mail
 capturer verre-initiale --etape initiale --verre
 capturer verre-reduit-mail --etape reduit-mail --verre
 capturer encoche-panne --encoche --etape panne
+# Un ancien choix du verre : l'encoche reste en noir.
 capturer encoche-verre --encoche --etape sms --verre
-capturer encoche-verre-reduit --encoche --etape reduit --verre
 capturer verre-copie --etape copie --verre
 capturer verre-sms --etape sms --verre
 capturer verre-sms-sombre --etape sms --verre --sombre

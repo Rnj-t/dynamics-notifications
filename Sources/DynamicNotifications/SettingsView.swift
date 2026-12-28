@@ -70,11 +70,14 @@ struct SettingsView: View {
                 Text(screen.info.hasNotch ? "Avec encoche" : "Sans encoche").font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
-            Picker("Style, \(screen.name)", selection: binding(screen, get: { settings.display.style(screen.info) }, set: { $0.style = $1 })) {
-                Text(screen.info.hasNotch ? "Encoche" : "Noir").tag(IslandStyle.dark)
-                Text("Liquid Glass").tag(IslandStyle.glass)
+            // Autour de l'encoche, c'est toujours en noir : rien à choisir.
+            if !screen.info.hasNotch {
+                Picker("Style, \(screen.name)", selection: binding(screen, get: { settings.display.style(screen.info) }, set: { $0.style = $1 })) {
+                    Text("Noir").tag(IslandStyle.dark)
+                    Text("Liquid Glass").tag(IslandStyle.glass)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
             Toggle("Recevoir sur \(screen.name)", isOn: binding(screen, get: { settings.display.followsPointer || settings.display.isOn(screen.info) }, set: { $0.isOn = $1 }))
                 .toggleStyle(.switch).labelsHidden().disabled(settings.display.followsPointer)
         }

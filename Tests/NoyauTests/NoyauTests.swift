@@ -367,6 +367,12 @@ private extension Island {
         #expect(prefs.style(desk) == .glass)
     }
 
+    @Test func encocheToujoursEnNoir() {
+        let prefs = DisplayPreferences(choices: ["air": .init(style: .glass), "bureau": .init(style: .glass)])
+        #expect(prefs.style(air) == .dark, "un ancien choix du verre ne compte plus")
+        #expect(prefs.style(desk) == .glass)
+    }
+
     @Test func ecranChoisi() {
         let prefs = DisplayPreferences(choices: ["air": .init(isOn: false), "bureau": .init(style: .dark)])
         #expect(prefs.targets(among: [air, desk], pointer: "air") == ["bureau"])
