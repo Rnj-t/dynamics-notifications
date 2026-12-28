@@ -339,7 +339,7 @@ private struct Ring: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let share = notice.hasKnownExpiry ? notice.remainingShare(at: context.date) : 0
-            let period = notice.pulsePeriod(at: context.date), tint = Palette.ring
+            let period = notice.pulsePeriod(at: context.date), tint = notice.isAlmostOver(at: context.date) ? Palette.ringEnd : Palette.ring
             ZStack {
                 Circle().stroke(.primary.opacity(0.18), lineWidth: 3)
                 if notice.hasKnownExpiry {
@@ -552,6 +552,8 @@ private enum Palette {
     static let quiet = Color.primary.opacity(0.68)
     /// Le même anneau pour tous les expéditeurs : bleu sur le verre clair, blanc sur le verre sombre et sur le noir.
     static let ring = adaptive(light: NSColor(red: 0, green: 0.31, blue: 0.7, alpha: 1), dark: .white)
+    /// À la fin du temps annoncé.
+    static let ringEnd = adaptive(light: NSColor(red: 0.56, green: 0.21, blue: 0, alpha: 1), dark: NSColor(red: 1, green: 0.7, blue: 0.25, alpha: 1))
     private static let bright = NSColor(red: 0.19, green: 0.82, blue: 0.35, alpha: 1)
 
     static func green(_ style: IslandStyle) -> Color {
