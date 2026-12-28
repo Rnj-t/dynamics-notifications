@@ -4,13 +4,14 @@ import Noyau
 /// Les réglages, gardés par macOS avec ceux des autres apps.
 @MainActor
 final class Settings: ObservableObject {
-    private enum Key { static let automatic = "copieAuto", follows = "suitLePointeur", screens = "ecrans" }
+    private enum Key { static let automatic = "copieAuto", follows = "suitLePointeur", screens = "ecrans", updates = "majAuto" }
 
     private let store: UserDefaults
     var onDisplayChange: (() -> Void)?
 
     /// Remplace ce que l'utilisateur avait copié : jamais sans qu'il l'ait demandé.
     @Published var copiesAutomatically: Bool { didSet { store.set(copiesAutomatically, forKey: Key.automatic) } }
+    @Published var updatesAutomatically: Bool { didSet { store.set(updatesAutomatically, forKey: Key.updates) } }
     @Published var display: DisplayPreferences {
         didSet {
             guard display != oldValue else { return }
@@ -23,6 +24,7 @@ final class Settings: ObservableObject {
     init(store: UserDefaults = .standard) {
         self.store = store
         copiesAutomatically = store.bool(forKey: Key.automatic)
+        updatesAutomatically = store.object(forKey: Key.updates) == nil || store.bool(forKey: Key.updates)
         var choices: [String: DisplayPreferences.Choice] = [:]
         if let data = store.data(forKey: Key.screens) {
             if let read = try? JSONDecoder().decode([String: DisplayPreferences.Choice].self, from: data) {

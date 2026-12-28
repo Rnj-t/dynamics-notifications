@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import SQLite3
+import Security
 import Testing
 import Noyau
 @testable import Connexions
@@ -350,5 +351,28 @@ private func mail(_ code: Int) -> String { "From: Exemple <a@exemple.fr>\r\nSubj
         #expect(try AccountStore.loadKey(service: service) == key, "la clé reste après une déconnexion")
         try AccountStore.deleteKey(service: service)
         #expect(try AccountStore.loadKey(service: service) == nil)
+    }
+
+    /// Ce qu'une autre version a rangé, comme la 1.0 (10) qui ne notait pas son empreinte.
+    @Test func otherVersions() throws {
+        guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else { return }
+        let service = "essai.\(UUID())"
+        func leave(_ account: String, _ value: some Encodable) throws {
+            let item: [CFString: Any] = try [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account, kSecValueData: JSONEncoder().encode(value)]
+            #expect(SecItemAdd(item as CFDictionary, nil) == errSecSuccess)
+        }
+        #expect(try AccountStore.adopt(service: service) == nil)
+        let account = GoogleAccount(clientID: "1-a.apps.googleusercontent.com", clientSecret: "b", email: "c", refreshToken: "d")
+        try leave("gmail", account)
+        #expect(try AccountStore.load(service: service) == nil)
+        AccountStore.forgetOthers(service: service)
+        #expect(try AccountStore.adopt(service: service)?.email == "c", "sans copie à soi, l'ancienne n'est pas effacée")
+        #expect(try AccountStore.load(service: service)?.email == "c")
+        try leave("gmail-0123", account)
+        // Une déconnexion efface aussi les copies des autres versions : sinon, l'accès reviendrait au lancement suivant.
+        try AccountStore.delete(service: service)
+        #expect(try AccountStore.adopt(service: service) == nil)
+        #expect(try AccountStore.loadKey(service: service) == account.key)
+        try AccountStore.deleteKey(service: service)
     }
 }

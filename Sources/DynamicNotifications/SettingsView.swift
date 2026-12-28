@@ -2,9 +2,16 @@ import AppKit
 import Noyau
 import SwiftUI
 
+/// Ce que les réglages demandent au reste de l'app.
+struct SettingsActions {
+    let tryCode: () -> Void
+    let update: () -> Void
+    let uninstall: () -> Void
+}
+
 struct SettingsView: View {
     @ObservedObject var settings: Settings
-    let tryCode: () -> Void
+    let actions: SettingsActions
     @State private var screens = Screen.all
 
     var body: some View {
@@ -29,7 +36,17 @@ struct SettingsView: View {
                 }
             }
             Section {
-                LabeledContent("Vérifier l’affichage") { Button("Recevoir un code d’essai", action: tryCode) }
+                LabeledContent("Vérifier l’affichage") { Button("Recevoir un code d’essai", action: actions.tryCode) }
+            }
+            Section("Mises à jour") {
+                Toggle(isOn: $settings.updatesAutomatically) {
+                    Text("Installer les mises à jour automatiquement")
+                    Text("Jamais pendant qu’un code est affiché.")
+                }
+                LabeledContent("Version \(Updater.label)") { Button("Rechercher une mise à jour…", action: actions.update) }
+            }
+            Section {
+                LabeledContent("Retirer l’app de ce Mac") { Button("Désinstaller…", action: actions.uninstall) }
             }
         }
         .formStyle(.grouped)
@@ -77,16 +94,16 @@ struct SettingsView: View {
 final class SettingsWindow {
     private var window: NSWindow?
     private let settings: Settings
-    private let tryCode: () -> Void
+    private let actions: SettingsActions
 
-    init(settings: Settings, tryCode: @escaping () -> Void) {
+    init(settings: Settings, actions: SettingsActions) {
         self.settings = settings
-        self.tryCode = tryCode
+        self.actions = actions
     }
 
     func show() {
         if window == nil {
-            let new = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(settings: settings, tryCode: tryCode)))
+            let new = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(settings: settings, actions: actions)))
             new.styleMask = [.titled, .closable]
             new.title = "Réglages"
             new.isReleasedWhenClosed = false

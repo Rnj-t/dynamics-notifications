@@ -2,19 +2,31 @@
 
 App macOS native, gratuite et open source, qui montre dans l'encoche du MacBook les codes de connexion reçus par Gmail et par Messages (SMS et iMessage), dans l'esprit de la Dynamic Island.
 
-**En cours de développement : aucune version n'est encore publiée.** Il manque les mises à jour automatiques et la désinstallation depuis l'app.
-
 ## Installer
 
 Il faut un Mac à puce Apple et macOS 26 ou plus récent.
 
-1. Quand une version sera publiée, télécharge `Dynamic-Notifications.dmg` dans la [dernière version](https://github.com/Rnj-t/dynamics-notifications/releases/latest), ouvre-le, puis glisse l'app dans Applications.
+1. Télécharge `Dynamic-Notifications.dmg` dans la [dernière version](https://github.com/Rnj-t/dynamics-notifications/releases/latest), ouvre-le, puis glisse l'app dans Applications.
 2. Au premier lancement, macOS prévient qu'il ne peut pas vérifier l'app : elle n'est pas validée par Apple, ce qui demande un abonnement payant. Pour l'ouvrir quand même : Réglages Système, Confidentialité et sécurité, « Ouvrir quand même ».
 3. L'app te guide ensuite pour connecter Gmail et Messages.
 
 Ouverte sans avoir été glissée, l'app propose de se copier elle-même dans Applications.
 
-## Ce que fera la première version
+## Mettre à jour
+
+L'app cherche une nouvelle version sur GitHub toutes les six heures, et l'installe seule quand aucun code n'est affiché et qu'aucune de ses fenêtres n'est ouverte. Tu peux désactiver ce réglage, ou choisir « Rechercher une mise à jour… » dans le menu.
+
+Avant d'être installée, la nouvelle version doit être complète, signée par le même certificat et plus récente. Si elle ne démarre pas, la précédente revient. macOS lie chaque secret du trousseau à la version de l'app qui l'a rangé : la version en place transmet donc l'accès à Gmail à la nouvelle, sans l'écrire dans un fichier.
+
+La toute première version, 1.0 (10), ne sait pas encore se mettre à jour : télécharge la suivante et glisse-la dans Applications. Si Gmail était déjà connecté, macOS demande alors une fois le mot de passe de ta session.
+
+## Désinstaller
+
+Dans les réglages de l'app : « Désinstaller… ». L'app va dans la corbeille. L'accès à Gmail, ta clé Google, l'accès à Messages et les fichiers temporaires sont effacés. Tu choisis de garder ou non tes réglages.
+
+Mettre l'app à la corbeille à la main laisse l'accès à Gmail dans le trousseau de macOS.
+
+## Ce que fait l'app
 
 - Repérer un code de connexion dans un message, et ignorer les montants, numéros de commande, codes promo et codes postaux.
 - L'afficher autour de l'encoche, ou dans une goutte sous la barre des menus sur un écran sans encoche. Pour chaque écran, tu choisis s'il reçoit les codes, et en noir ou en Liquid Glass.
@@ -26,8 +38,9 @@ Ouverte sans avoir été glissée, l'app propose de se copier elle-même dans Ap
 Ces règles guident le développement :
 
 - Les codes restent en mémoire : ni enregistrés sur le disque, ni écrits dans le journal.
-- Les messages sont lus sur ton Mac et n'en sortent pas. L'app se connectera seulement à Gmail, pour lire tes mails, et à GitHub, pour les mises à jour.
+- Les messages sont lus sur ton Mac et n'en sortent pas. L'app se connecte seulement à Google, pour lire tes mails, et à GitHub, pour les mises à jour.
 - L'accès à Gmail et ta clé Google sont dans le trousseau de macOS. Déconnecter Gmail efface l'accès et garde la clé, que Google ne montre qu'une fois.
+- Le journal, `~/Library/Logs/Dynamic Notifications.log`, parle seulement des mises à jour et de la désinstallation.
 - Aucune statistique d'usage.
 
 ## Développer
@@ -38,11 +51,13 @@ Ces règles guident le développement :
   - `Island` : ce que montre l'encoche, et pendant combien de temps.
   - `IslandLayout` : où dessiner autour de l'encoche.
   - `DisplayPreferences` : les écrans qui reçoivent les codes, et leur style.
+  - `Release`, `UpdateState` : la version publiée, et les étapes d'une mise à jour.
   - `ImapReader`, `MailMessage`, `GoogleAuth`, `GoogleKey` : lisent les réponses de Gmail, les mails, la connexion Google et le fichier de la clé.
 - `Sources/Connexions` : Gmail (IMAP IDLE, boîte ouverte en lecture seule) et Messages (`chat.db`, en lecture seule). Testées sur Mac avec un faux serveur et une fausse base.
 - `Sources/DynamicNotifications` : l'app. `--demo` montre des codes inventés, pour les captures (voir `Demo.swift`).
 - `construire.sh` compile l'app. `essayer.sh`, sur GitHub seulement, fait arriver un faux SMS, clique sur « Copier » et fait les captures.
 - `Outils/image-disque.sh` prépare le .dmg, et `Outils/essayer-image-disque.sh` l'essaie comme un utilisateur. Sur GitHub seulement.
+- `Ressources/remplacer.sh` et `Ressources/desinstaller.sh` : lancés par l'app quand elle se ferme pour se mettre à jour ou se désinstaller. `Outils/essayer-mise-a-jour.sh` et `Outils/essayer-desinstallation.sh` les essaient sur GitHub.
 - `Ressources/AppIcon.icon` : l'icône en calques. macOS ajoute le verre et les variantes.
 - `Sources/Prototype` : l'app de mesure, avec un menu et des notifications standard. Elle écrit les temps dans `~/Library/Logs/Dynamic Notifications/mesures.csv`, sans code, texte ni expéditeur. Ses notifications passent par macOS, qui garde le code dans son centre de notifications jusqu'à sa péremption.
 - `Tests/NoyauTests` : les tests de la logique. Les messages d'exemple sont inventés.
