@@ -135,14 +135,21 @@ mouvement
 defaults write com.apple.universalaccess reduceMotion -bool false || echo "Réglage refusé : rien ne sera animé"
 sleep 1
 mouvement
-filmer() { screencapture -v -V "${2:-6}" -x -R "$((milieu - 300)),0,600,300" "dist/$1.mov" & film=$!; sleep 1.5; }
+filmer() { screencapture -v -V "${2:-6}" -x -R "$((milieu - 300)),0,600,300" "dist/$1.mov" & film=$!; duree=${2:-6}; sleep 1.5; }
+finir() { # un film bloqué ne doit pas bloquer tout l'essai
+  for _ in $(seq $((duree + 20))); do kill -0 $film 2>/dev/null || { wait $film; return; }; sleep 1; done
+  echo "Film bloqué. Processeur de l'app : $(ps -axo %cpu=,comm= | grep DynamicNotifications || true)" >&2
+  screencapture -x dist/echec.png
+  exit 1
+}
 for forme in encoche noir verre; do
   echo "— Arrivée, réduction et départ : $forme"
   "$travail/survoler" 20 500
   open -n "$app" --args --demo --$forme --etape parcours --fond "$PWD/Outils/fond.svg"
-  filmer parcours-$forme 15
-  wait $film
+  filmer parcours-$forme 18
+  finir
   screencapture -x -R "$((milieu - 300)),0,600,200" "dist/parcours-$forme-fin.png"
+  echo "Processeur de l'app, sans code affiché : $(ps -axo %cpu=,comm= | grep DynamicNotifications)"
   fermer
 done
 echo "— Autour de l'encoche : copier, puis rouvrir au survol"
@@ -152,7 +159,7 @@ sleep 2.5
 filmer film-encoche
 "$travail/survoler" $((milieu + 135)) 58 clic
 attendre 482913
-wait $film
+finir
 "$travail/survoler" $milieu 100
 "$travail/survoler" $((milieu + 120)) 16
 sleep 1
@@ -168,7 +175,7 @@ sleep 2.5
 filmer film-gouttes
 "$travail/survoler" $bouton $goutte clic
 attendre 482913
-wait $film
+finir
 fermer
 capturer encoche-sms --encoche --etape sms
 capturer encoche-mail --encoche --etape mail
