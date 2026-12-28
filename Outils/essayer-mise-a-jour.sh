@@ -37,6 +37,7 @@ annoncer() {
   printf '{"tag_name":"v1.0-%s","body":"- Essai.","assets":[{"name":"Dynamic-Notifications.zip","size":%s,"browser_download_url":"file://%s","digest":"sha256:%s"}]}' \
     "$1" "$(stat -f %z "$essai/$1.zip")" "$essai/$1.zip" "$2"
 }
+# Dans le journal, macOS écrit parfois les accents en deux signes : chercher un texte sans accent quand il vient du script.
 remplacer() {
   local pid
   pid=$(processus)
@@ -78,7 +79,7 @@ est 1001 && processus >/dev/null
 echo "— Une fois le code expiré, l'app se met à jour seule"
 attendre 150 "l'app ne s'est pas mise à jour" est 1002
 attendre 20 "la nouvelle version ne démarre pas" processus
-attendre 20 "le remplacement n'est pas terminé" grep -q 'version 1002 installée' "$journal"
+attendre 20 "le remplacement n'est pas terminé" grep -q 'version 1002 install' "$journal"
 # Même identité : macOS garde les autorisations, et la prochaine mise à jour sera acceptée.
 [ "$(exigence)" = "$avant" ]
 codesign --verify --strict -R="${avant#*=> }" "$app"
@@ -138,7 +139,7 @@ est 1002
 "$essai/cliquer" "$(processus)" 'Redémarrer l’app'
 attendre 30 "l'app ne s'est pas mise à jour" est 1006
 attendre 20 "la nouvelle version ne démarre pas" processus
-attendre 20 "le remplacement n'est pas terminé" grep -q 'version 1006 installée' "$journal"
+attendre 20 "le remplacement n'est pas terminé" grep -q 'version 1006 install' "$journal"
 screencapture -x dist/mise-a-jour-installee.png
 "$essai/cliquer" "$(processus)" 'Terminé'
 # La version 1002 a pu relire ce qu'elle avait reçu, puis le transmettre à son tour.
