@@ -171,3 +171,55 @@ import Testing
         #expect(measures[0].line(at: Date(timeIntervalSince1970: 0)) == "1970-01-01T00:00:00Z;gmail;signal;1,0;0,250")
     }
 }
+
+@Suite struct LogoTests {
+    private func domain(_ from: String, _ results: String) -> String? {
+        MailMessage(Data("Authentication-Results: \(results)\r\nAuthentication-Results: mx.google.com; dmarc=pass header.from=banque.exemple\r\nFrom: \(from)\r\n\r\nBonjour".utf8)).senderDomain
+    }
+
+    @Test func domaineAuthentifie() {
+        let good = "mx.google.com;\r\n dkim=pass header.i=@exemple.fr;\r\n dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=exemple.fr"
+        #expect(domain("Exemple <a@Exemple.fr>", good) == "exemple.fr")
+        #expect(domain("a@exemple.fr", good) == "exemple.fr")
+        #expect(domain("Exemple <a@mail.exemple.fr>", good) == "mail.exemple.fr")
+        #expect(domain("Exemple <a@fauxexemple.fr>", good) == nil)
+        #expect(domain("\"a@exemple.fr\" <x@autre.fr>", good) == nil)
+    }
+
+    @Test func domaineRefuse() {
+        let from = "Banque <a@banque.exemple>"
+        #expect(domain(from, "mx.google.com; dmarc=fail (p=NONE) header.from=banque.exemple") == nil, "seul le premier en-tête compte")
+        #expect(domain(from, "mx.google.com; spf=pass smtp.mailfrom=a@banque.exemple") == nil)
+        #expect(domain(from, "faux.exemple; dmarc=pass header.from=banque.exemple") == nil)
+        // L'adresse d'envoi, recopiée par Gmail, est choisie par l'expéditeur.
+        #expect(domain(from, "mx.google.com; spf=pass (domain of x; dmarc=pass header.from=banque.exemple; y) smtp.mailfrom=\"; dmarc=pass header.from=banque.exemple; \"@faux.exemple") == nil)
+        #expect(domain(from, "mx.google.com; spf=pass (a) ; dmarc=pass header.from=banque.exemple (b); dmarc=fail header.from=banque.exemple") == nil)
+    }
+
+    @Test func nomsDuDNS() {
+        #expect(Bimi.names(for: "mail.exemple.fr") == ["default._bimi.mail.exemple.fr", "default._bimi.exemple.fr"])
+        #expect(Bimi.names(for: "a.b.c.d.exemple.fr").count == 3)
+        #expect(Bimi.names(for: "local").isEmpty)
+    }
+
+    @Test func reponsesDuDNS() {
+        let url = URL(string: "https://exemple.fr/logo.svg")!
+        #expect(Bimi.answer(["v=spf1 -all", "v=BIMI1; l=https://exemple.fr/logo.svg; a=https://exemple.fr/logo.pem"]) == .logo(url))
+        #expect(Bimi.answer(["v=BIMI1;l=https://exemple.fr/logo.svg;a="]) == .logo(url))
+        #expect(Bimi.answer(["v=BIMI1; l=; a="]) == .declined)
+        #expect(Bimi.answer(["v=BIMI1; l=http://exemple.fr/logo.svg"]) == .declined)
+        #expect(Bimi.answer(["v=BIMI1; l=file:///etc/passwd"]) == .declined)
+        #expect(Bimi.answer([]) == .absent)
+        #expect(Bimi.text([3, 0x76, 0x3D, 0x42, 2, 0x49, 0x4D]) == "v=BIM")
+        #expect(Bimi.text([9, 0x76]) == "v")
+        #expect(Bimi.text([]) == "")
+    }
+
+    @Test func initiale() {
+        func notice(_ sender: String) -> CodeNotice { CodeNotice(id: "a", code: DetectedCode(value: "1"), sender: sender, source: .gmail, receivedAt: .distantPast) }
+        #expect(notice("« écran »").senderInitial == "É")
+        #expect(notice("").senderInitial == "?")
+        #expect(notice("Exemple").senderColor(among: 8) == notice("Exemple").senderColor(among: 8))
+        #expect((0..<8).contains(notice("Une très longue enseigne d’exemple").senderColor(among: 8)))
+    }
+}

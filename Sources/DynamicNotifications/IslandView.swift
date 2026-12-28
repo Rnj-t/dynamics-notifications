@@ -171,7 +171,7 @@ private struct NotchIsland: View {
                     .transition(.fade(in: 0.2, out: 0.12))
             }
             let icon: CGFloat = row == nil ? 20 : 36
-            SourceIcon(source: notice.source, size: icon)
+            SenderIcon(notice: notice, size: icon, hasBadge: row != nil, logos: model.logos, settings: model.settings)
                 .place(CGRect(x: left, y: row == nil ? (rect.height - icon) / 2 : top + 4, width: icon, height: icon))
             if place != .checked {
                 let width: CGFloat = row == nil ? 110 : right - left - 48 - 90
@@ -228,11 +228,11 @@ private struct Drops: View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(notices.enumerated()), id: \.element.id) { index, notice in
                 if case .compact(let all, let isCopied) = phase {
-                    Drop(notice: notice, compact: .init(others: all.count - 1, isCopied: isCopied), isLatest: true, mark: nil, size: rect.size, style: style) {}
+                    Drop(model: model, notice: notice, compact: .init(others: all.count - 1, isCopied: isCopied), isLatest: true, mark: nil, size: rect.size, style: style) {}
                         .offset(x: rect.minX, y: rect.minY)
                 } else {
                     let mark = phase.mark(on: notice)
-                    Drop(notice: notice, compact: nil, isLatest: index == 0, mark: mark, size: Metric.drop, style: style) { model.copy(notice.id, staysOpen: true) }
+                    Drop(model: model, notice: notice, compact: nil, isLatest: index == 0, mark: mark, size: Metric.drop, style: style) { model.copy(notice.id, staysOpen: true) }
                         .offset(x: rect.minX, y: rect.minY + CGFloat(index) * (Metric.drop.height + Metric.dropSpacing))
                 }
             }
@@ -258,6 +258,7 @@ private struct Drop: View {
     /// Un arrondi régulier : le liseré, tracé à l'intérieur, le suit exactement.
     static let shape = Capsule(style: .circular)
 
+    let model: IslandModel
     let notice: CodeNotice
     /// `nil` : la grande goutte.
     let compact: Compact?
@@ -278,8 +279,7 @@ private struct Drop: View {
                     .place(CGRect(x: size.width - 16 - 100, y: 16, width: 100, height: 28), .trailing)
                     .transition(.fade(in: 0.2, out: 0.08))
             }
-            SourceIcon(source: notice.source, size: icon)
-                .clipShape(.rect(cornerRadius: isSmall ? 5 : 14, style: .continuous))
+            SenderIcon(notice: notice, size: icon, messagesRadius: isSmall ? 5 : 14, hasBadge: !isSmall, logos: model.logos, settings: model.settings)
                 .place(CGRect(x: isSmall ? 8 : 16, y: isSmall ? 8 : 16, width: icon, height: icon))
             let width: CGFloat = isSmall ? 110 : 146
             Text(notice.code.display).codeFont(size: isSmall ? 14 : 24, weight: isSmall ? .semibold : .bold).foregroundStyle(style == .dark ? Color.white : .primary)

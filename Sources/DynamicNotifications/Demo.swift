@@ -23,8 +23,9 @@ enum Demo {
             if Arguments.contains("--verre") { settings.display.choices[screen.info.id] = .init(style: .glass) }
             if Arguments.contains("--noir") { settings.display.choices[screen.info.id] = .init(style: .dark) }
         }
+        model.logos.show(Data(logo.utf8), for: "atelier-velo.exemple")
         let now = Date()
-        let sms = notice("sms", "482913", "Banque Lumen", .messages, minutes: 10, age: 10), mail = notice("mail", "730164", "Atelier Vélo", .gmail, minutes: 10, age: 370)
+        let sms = notice("sms", "482913", "Banque Lumen", .messages, minutes: 10, age: 10), mail = notice("mail", "730164", "Atelier Vélo", .gmail, domain: "atelier-velo.exemple", minutes: 10, age: 370)
         /// Les codes arrivent, puis `then` amène au moment voulu.
         func freeze(_ notices: CodeNotice..., then: (inout Island) -> Void = { _ in }) {
             var island = Island()
@@ -51,6 +52,8 @@ enum Demo {
         case "copie": freeze(mail, sms, then: copied(after: 0.7))
         case "retour": freeze(mail, sms, then: copied(after: 1.4))
         case "coche": freeze(mail, sms, then: copied(after: 2.1))
+        case "reduit-mail": freeze(mail, then: compact)
+        case "initiale": freeze(notice("tri", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 200))
         case "reduit": freeze(sms, then: compact)
         case "reduit-deux": freeze(mail, sms, then: compact)
         case "reduit-long": freeze(mail, sms, notice("long", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 10), then: compact)
@@ -94,9 +97,16 @@ enum Demo {
         return url
     }
 
-    private static func notice(_ id: String, _ code: String, _ sender: String, _ source: NoticeSource, minutes: Int?, age: TimeInterval) -> CodeNotice {
-        CodeNotice(id: id, code: DetectedCode(value: code, validMinutes: minutes), sender: sender, source: source, receivedAt: Date() - age)
+    private static func notice(_ id: String, _ code: String, _ sender: String, _ source: NoticeSource, domain: String? = nil, minutes: Int?, age: TimeInterval) -> CodeNotice {
+        CodeNotice(id: id, code: DetectedCode(value: code, validMinutes: minutes), sender: sender, senderDomain: domain, source: source, receivedAt: Date() - age)
     }
+
+    /// Une marque inventée, au format des vrais logos.
+    private static let logo = """
+    <svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 48 48"><title>Atelier Vélo</title><rect width="48" height="48" fill="#0f766e"/>\
+    <g fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="14.5" cy="29" r="6.5"/><circle cx="33.5" cy="29" r="6.5"/>\
+    <path d="M14.5 29l6-12h9l4 12M20.5 17l4 12 5-12M18 17h5M29.5 17l-1-3h4"/></g></svg>
+    """
 
     private static func showBackdrop() {
         guard let screen = NSScreen.main, let path = Arguments.value("--fond"), let image = NSImage(contentsOfFile: path) else { return }

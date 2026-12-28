@@ -3,6 +3,8 @@ import Foundation
 /// Lit un mail brut : expéditeur, objet et texte. Un mail coupé avant la fin se lit quand même.
 public struct MailMessage: Equatable, Sendable {
     public let sender: String
+    /// Le domaine de l'adresse, seulement si Gmail l'a authentifié : un faux mail ne doit pas s'afficher avec le vrai logo.
+    public let senderDomain: String?
     public let subject: String
     /// Les versions du texte, la plus simple d'abord : « texte seul », puis HTML converti.
     public let bodies: [String]
@@ -11,6 +13,7 @@ public struct MailMessage: Equatable, Sendable {
         let (headers, body) = Self.split([UInt8](data)[...])
         subject = Self.decodeWords(headers["subject"] ?? "")
         sender = Self.senderName(headers["from"] ?? "")
+        senderDomain = Self.authenticatedDomain(from: headers["from"] ?? "", results: headers["authentication-results"] ?? "")
         var plain: [String] = [], html: [String] = []
         Self.walk(headers: headers, body: body, depth: 0, plain: &plain, html: &html)
         bodies = [plain.joined(separator: "\n"), html.map(Self.strip).joined(separator: "\n")]
@@ -190,6 +193,40 @@ public struct MailMessage: Equatable, Sendable {
         let name = name.trimmingCharacters(in: .whitespaces)
         guard !name.contains(" "), let at = name.lastIndex(of: "@"), name.index(after: at) < name.endIndex else { return name }
         return String(name[name.index(after: at)...])
+    }
+
+    // MARK: - Authentification
+
+    /// `results` : le premier « Authentication-Results », celui que Gmail ajoute au-dessus de ceux de l'expéditeur.
+    static func authenticatedDomain(from header: String, results: String) -> String? {
+        let address = header.lastIndex(of: "<").map { header[header.index(after: $0)...].prefix { $0 != ">" } } ?? header[...]
+        guard let at = address.lastIndex(of: "@") else { return nil }
+        let domain = address[address.index(after: at)...].trimmingCharacters(in: .whitespaces).lowercased()
+        guard domain.contains("."), domain.utf8.allSatisfy({ isLetterOrDigit($0) || $0 == 0x2D || $0 == 0x2E }) else { return nil }
+        let parts = withoutComments(results).lowercased().split(separator: ";").map { $0.split(whereSeparator: \.isWhitespace) }
+        guard parts.first?.first == "mx.google.com" else { return nil }
+        // Un seul verdict : le texte recopié par Gmail ne doit pas pouvoir en ajouter un.
+        let verdicts = parts.filter { $0.first?.hasPrefix("dmarc=") == true }
+        guard verdicts.count == 1, verdicts[0].first == "dmarc=pass",
+              let checked = verdicts[0].first(where: { $0.hasPrefix("header.from=") })?.dropFirst("header.from=".count),
+              checked.contains("."), domain == checked || domain.hasSuffix("." + checked) else { return nil }
+        return domain
+    }
+
+    /// Sans les commentaires entre parenthèses ni les textes entre guillemets.
+    private static func withoutComments(_ header: String) -> String {
+        var result = "", depth = 0, isQuoted = false, isEscaped = false
+        for character in header {
+            if isEscaped { isEscaped = false; continue }
+            switch character {
+            case "\\" where isQuoted || depth > 0: isEscaped = true
+            case "\"" where depth == 0: isQuoted.toggle()
+            case "(" where !isQuoted: depth += 1
+            case ")" where !isQuoted && depth > 0: depth -= 1
+            default: if !isQuoted, depth == 0 { result.append(character) }
+            }
+        }
+        return result
     }
 
     // MARK: - HTML

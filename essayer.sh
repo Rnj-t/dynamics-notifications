@@ -168,6 +168,10 @@ capturer encoche-auto --encoche --etape auto
 capturer encoche-trois --encoche --etape trois
 capturer encoche-sans-duree --encoche --etape sans-duree
 for etape in reduit reduit-deux reduit-long reduit-sans-duree reduit-copie copie retour coche; do capturer encoche-$etape --encoche --etape $etape; done
+capturer encoche-initiale --encoche --etape initiale
+capturer encoche-reduit-mail --encoche --etape reduit-mail
+capturer verre-initiale --etape initiale --verre
+capturer verre-reduit-mail --etape reduit-mail --verre
 capturer encoche-panne --encoche --etape panne
 capturer encoche-verre --encoche --etape sms --verre
 capturer encoche-verre-reduit --encoche --etape reduit --verre

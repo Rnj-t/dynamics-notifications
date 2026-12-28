@@ -35,6 +35,12 @@ struct SettingsView: View {
                     Text("Remplace ce que tu avais copié.")
                 }
             }
+            Section("Expéditeur") {
+                Toggle(isOn: $settings.showsLogos) {
+                    Text("Afficher le logo des expéditeurs de mails")
+                    Text("Le serveur de la marque voit ton adresse IP. Sinon, l’app montre une initiale.")
+                }
+            }
             Section {
                 LabeledContent("Vérifier l’affichage") { Button("Recevoir un code d’essai", action: actions.tryCode) }
             }

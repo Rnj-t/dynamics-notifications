@@ -31,6 +31,7 @@ Mettre l'app à la corbeille à la main laisse l'accès à Gmail dans le trousse
 - Repérer un code de connexion dans un message, et ignorer les montants, numéros de commande, codes promo et codes postaux.
 - L'afficher autour de l'encoche, ou dans une goutte sous la barre des menus sur un écran sans encoche. Pour chaque écran, tu choisis s'il reçoit les codes, et en noir ou en Liquid Glass.
 - Montrer le temps qui reste, puis se réduire à l'expéditeur, au code et au minuteur. Au survol, tous les codes reviennent.
+- Montrer le logo de l'expéditeur d'un mail, s'il en publie un, sinon son initiale.
 - Le copier d'un clic, ou dès son arrivée si tu l'actives, en le signalant comme confidentiel aux gestionnaires de presse-papiers.
 
 ## Tes données
@@ -38,7 +39,8 @@ Mettre l'app à la corbeille à la main laisse l'accès à Gmail dans le trousse
 Ces règles guident le développement :
 
 - Les codes restent en mémoire : ni enregistrés sur le disque, ni écrits dans le journal.
-- Les messages sont lus sur ton Mac et n'en sortent pas. L'app se connecte seulement à Google, pour lire tes mails, et à GitHub, pour les mises à jour.
+- Les messages sont lus sur ton Mac et n'en sortent pas. L'app se connecte à Google, pour lire tes mails, à GitHub, pour les mises à jour, et aux serveurs des marques, pour leurs logos.
+- Pour montrer le logo de l'expéditeur d'un mail, elle demande au DNS où sa marque le publie (norme BIMI), puis le télécharge. Le serveur qui l'héberge voit ton adresse IP. Elle ne le fait que si Gmail a authentifié l'expéditeur, garde les logos en mémoire seulement, et tu peux la désactiver dans les réglages.
 - L'accès à Gmail et ta clé Google sont dans le trousseau de macOS. Déconnecter Gmail efface l'accès et garde la clé, que Google ne montre qu'une fois.
 - Le journal, `~/Library/Logs/Dynamic Notifications.log`, parle seulement des mises à jour et de la désinstallation.
 - Aucune statistique d'usage.
@@ -51,9 +53,11 @@ Ces règles guident le développement :
   - `Island` : ce que montre l'encoche, et pendant combien de temps.
   - `IslandLayout` : où dessiner autour de l'encoche.
   - `DisplayPreferences` : les écrans qui reçoivent les codes, et leur style.
+  - `Bimi` : lit où une marque publie son logo.
   - `Release`, `UpdateState` : la version publiée, et les étapes d'une mise à jour.
   - `ImapReader`, `MailMessage`, `GoogleAuth`, `GoogleKey` : lisent les réponses de Gmail, les mails, la connexion Google et le fichier de la clé.
 - `Sources/Connexions` : Gmail (IMAP IDLE, boîte ouverte en lecture seule) et Messages (`chat.db`, en lecture seule). Testées sur Mac avec un faux serveur et une fausse base.
+  `LogoFinder` cherche les logos.
 - `Sources/DynamicNotifications` : l'app. `--demo` montre des codes inventés, pour les captures (voir `Demo.swift`).
 - `construire.sh` compile l'app. `essayer.sh`, sur GitHub seulement, fait arriver un faux SMS, clique sur « Copier » et fait les captures.
 - `Outils/image-disque.sh` prépare le .dmg, et `Outils/essayer-image-disque.sh` l'essaie comme un utilisateur. Sur GitHub seulement.

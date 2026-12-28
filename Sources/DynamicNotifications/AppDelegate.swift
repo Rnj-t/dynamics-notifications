@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let database = Arguments.value("--base").map { URL(filePath: $0) }
         sources.start(database: database)
         if connection.resume(isTrial: database != nil) { connectionWindow.show() }
-        phase = model.$phase.sink { [weak self] in self?.updater.showsCode = $0 != .idle }
+        phase = model.$island.sink { [weak self] in self?.updater.showsCode = !$0.isIdle }
         updater.openWindow = { [weak self] in self?.updateWindow.show() }
         updater.start()
     }
