@@ -412,7 +412,7 @@ private struct Ring: View {
             let period = notice.pulsePeriod(at: context.date), tint = notice.isAlmostOver(at: context.date) ? Palette.ringEnd : Palette.ring
             ZStack {
                 if notice.hasKnownExpiry {
-                    Circle().stroke(.primary.opacity(0.18), lineWidth: 3)
+                    Circle().stroke(Palette.ringTrack, lineWidth: 3)
                     if beats, !reduceMotion {
                         // Une autre identité quand le rythme change : l'animation repart avec la bonne durée.
                         arc(share, 3, tint).keyframeAnimator(initialValue: Beat(), repeating: true) { view, beat in
@@ -633,6 +633,8 @@ private enum Palette {
     static let quiet = Color.primary.opacity(0.68)
     /// Le même anneau pour tous les expéditeurs : bleu sur le verre clair, blanc sur le verre sombre et sur le noir.
     static let ring = adaptive(light: NSColor(red: 0, green: 0.31, blue: 0.7, alpha: 1), dark: .white)
+    /// La partie écoulée. Une couleur fixe : sur le verre, « .primary » perd sa transparence sous le détourage de la pastille.
+    static let ringTrack = adaptive(light: NSColor(white: 0, alpha: 0.18), dark: NSColor(white: 1, alpha: 0.18))
     /// À la fin du temps annoncé.
     static let ringEnd = adaptive(light: NSColor(red: 0.56, green: 0.21, blue: 0, alpha: 1), dark: NSColor(red: 1, green: 0.7, blue: 0.25, alpha: 1))
     private static let bright = NSColor(red: 0.19, green: 0.82, blue: 0.35, alpha: 1)
