@@ -33,6 +33,7 @@ Mettre l'app à la corbeille à la main laisse l'accès à Gmail dans le trousse
 - Montrer le temps qui reste, puis se réduire à l'expéditeur, au code et au minuteur. Au survol, tous les codes reviennent.
 - Montrer le logo de l'expéditeur d'un mail, sinon l'icône de son site, sinon son initiale. La première fois, le code n'attend pas le logo : il arrive ensuite, et reste pour les fois suivantes.
 - Le copier d'un clic, ou dès son arrivée si tu l'actives, en le signalant comme confidentiel aux gestionnaires de presse-papiers.
+- Retirer de l'écran un code copié dès son arrivée, au bout de 30 secondes. Le presse-papiers le garde.
 
 ## Tes données
 

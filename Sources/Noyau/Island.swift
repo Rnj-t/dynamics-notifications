@@ -63,6 +63,8 @@ public struct Island: Equatable, Sendable {
     static let openDuration: TimeInterval = 6
     /// En sortant, refermer vite plutôt que d'un coup : le pointeur dépasse souvent sans le vouloir.
     static let leaveDuration: TimeInterval = 0.6
+    /// Un code copié sans clic a sans doute servi : passé ce délai, il quitte l'écran.
+    static let copiedDuration: TimeInterval = 30
     static let maximum = 3
 
     public private(set) var notices: [CodeNotice] = []
@@ -74,6 +76,8 @@ public struct Island: Equatable, Sendable {
     private var alert: Alert?
     private var openUntil: Date?
     private var isHovered = false
+    /// Quand partent les codes copiés sans clic.
+    private var leavesAt: [String: Date] = [:]
 
     public init() {}
 
@@ -114,11 +118,12 @@ public struct Island: Equatable, Sendable {
         return notice
     }
 
-    /// Copié sans clic : le code reste dans l'encoche, pour le relire ou le recopier au besoin.
+    /// Copié sans clic : le code reste trente secondes dans l'encoche, pour le relire ou le recopier au besoin.
     public mutating func confirm(id: String, now: Date) {
         guard notices.contains(where: { $0.id == id }) else { return }
         copiedAlone.insert(id)
         automatic = Automatic(id: id, start: now.addingTimeInterval(Automatic.delay))
+        leavesAt[id] = now.addingTimeInterval(Self.copiedDuration)
         advance(to: now)
     }
 
@@ -137,7 +142,12 @@ public struct Island: Equatable, Sendable {
             if elapsed >= CopyTime.end { copying = nil } else { copying?.elapsed = elapsed }
         }
         if notices.isEmpty || (!isHovered && openUntil.map { $0 <= now } == true) { openUntil = nil }
-        if openUntil == nil { automatic = nil }
+        if openUntil == nil {
+            automatic = nil
+            // Jamais pendant que les codes sont ouverts : l'un d'eux disparaîtrait sous le pointeur.
+            notices.removeAll { leavesAt[$0.id].map { $0 <= now } == true }
+        }
+        leavesAt = leavesAt.filter { leaving in notices.contains { $0.id == leaving.key } }
         if let start = automatic?.start { automatic?.elapsed = now.timeIntervalSince(start) }
         if let end = alert?.until, end <= now, !isHovered || !notices.isEmpty { alert = nil }
         // Recopié d'un clic, un code reste affiché jusqu'à la fin du liseré.
@@ -166,6 +176,7 @@ public struct Island: Equatable, Sendable {
     /// Quand rappeler `advance`. `nil` : rien à attendre, donc aucun minuteur à faire tourner.
     public var nextChange: Date? {
         var dates = notices.map(\.expiresAt)
+        if openUntil == nil { dates += leavesAt.values }
         if let copying, let step = CopyTime.steps.first(where: { $0 > copying.elapsed }) { dates.append(copying.start.addingTimeInterval(step)) }
         if let automatic, let step = [0, Automatic.trace].first(where: { $0 > automatic.elapsed }) { dates.append(automatic.start.addingTimeInterval(step)) }
         if let openUntil, !isHovered { dates.append(openUntil) }
