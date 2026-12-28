@@ -68,7 +68,7 @@ public struct Island: Equatable, Sendable {
     public private(set) var notices: [CodeNotice] = []
     private var seen: [String: Date] = [:]
     /// Les codes copiés sans clic : ils restent dans l'encoche, avec une coche.
-    private var copiedAlone: Set<String> = []
+    public private(set) var copiedAlone: Set<String> = []
     private var automatic: Automatic?
     private var copying: Copying?
     private var alert: Alert?
@@ -140,7 +140,8 @@ public struct Island: Equatable, Sendable {
         if openUntil == nil { automatic = nil }
         if let start = automatic?.start { automatic?.elapsed = now.timeIntervalSince(start) }
         if let end = alert?.until, end <= now, !isHovered || !notices.isEmpty { alert = nil }
-        copiedAlone.formIntersection(notices.map(\.id))
+        // Recopié d'un clic, un code reste affiché jusqu'à la fin du liseré.
+        copiedAlone.formIntersection((notices + (copying?.shown ?? [])).map(\.id))
         // Un message périmé ne reviendra pas : `receive` le refuserait de toute façon.
         seen = seen.filter { $0.value > now }
     }

@@ -18,9 +18,9 @@ struct IslandView: View {
         let rect = CGRect(x: frame.minX - window.minX, y: window.maxY - frame.maxY, width: frame.width, height: frame.height)
         ZStack(alignment: .topLeading) {
             if isAttached {
-                NotchIsland(model: model, phase: phase, rect: rect, notchHeight: layout.notch?.height ?? 0)
+                NotchIsland(model: model, phase: phase, copied: model.island.copiedAlone, rect: rect, notchHeight: layout.notch?.height ?? 0)
             } else {
-                Drops(model: model, phase: phase, rect: rect, style: style)
+                Drops(model: model, phase: phase, copied: model.island.copiedAlone, rect: rect, style: style)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -73,6 +73,8 @@ private struct NotchShape: Shape {
 private struct NotchIsland: View {
     let model: IslandModel
     let phase: Island.Phase
+    /// Les codes que l'app a copiés seule : déjà prêts à coller, ils n'ont pas d'anneau.
+    let copied: Set<String>
     let rect: CGRect
     let notchHeight: CGFloat
 
@@ -166,10 +168,12 @@ private struct NotchIsland: View {
                 Color.clear.contentShape(Rectangle()).onTapGesture { if mark == nil { model.copy(notice.id, staysOpen: false) } }
                     .place(CGRect(x: left, y: top, width: right - left, height: Metric.row))
                     .accessibilityHidden(true)
-                Ring(notice: notice, beats: mark == nil, icon: 36, logos: model.logos, settings: model.settings)
-                    .place(CGRect(x: left, y: top - 2, width: 48, height: 48))
-                    .transition(.fade(in: 0.2, after: 0.1, out: 0.1))
-                Sender(notice: notice)
+                if !copied.contains(notice.id) {
+                    Ring(notice: notice, beats: mark == nil, icon: 36, logos: model.logos, settings: model.settings)
+                        .place(CGRect(x: left, y: top - 2, width: 48, height: 48))
+                        .transition(.fade(in: 0.2, after: 0.1, out: 0.1))
+                }
+                Sender(notice: notice, hasRing: !copied.contains(notice.id))
                     .place(CGRect(x: left + textInset, y: top, width: right - left - textInset - 90, height: 16), .leading)
                     .transition(.fade(in: 0.2, out: 0.08))
                 CopyButton(notice: notice, isLatest: row == 0, isConfirmed: mark?.isConfirmed == true, height: 32, style: .dark) { model.copy(notice.id, staysOpen: false) }
@@ -218,6 +222,8 @@ private struct NotchIsland: View {
 private struct Drops: View {
     let model: IslandModel
     let phase: Island.Phase
+    /// Les codes que l'app a copiés seule : déjà prêts à coller, ils n'ont pas d'anneau.
+    let copied: Set<String>
     let rect: CGRect
     let style: IslandStyle
 
@@ -234,11 +240,11 @@ private struct Drops: View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(notices.enumerated()), id: \.element.id) { index, notice in
                 if case .compact(let all, let isCopied) = phase {
-                    Drop(model: model, notice: notice, compact: .init(others: all.count - 1, isCopied: isCopied), isLatest: true, mark: nil, size: rect.size, style: style) {}
+                    Drop(model: model, notice: notice, compact: .init(others: all.count - 1, isCopied: isCopied), hasRing: false, isLatest: true, mark: nil, size: rect.size, style: style) {}
                         .offset(x: rect.minX, y: rect.minY)
                 } else {
                     let mark = phase.mark(on: notice)
-                    Drop(model: model, notice: notice, compact: nil, isLatest: index == 0, mark: mark, size: Metric.drop, style: style) { model.copy(notice.id, staysOpen: true) }
+                    Drop(model: model, notice: notice, compact: nil, hasRing: !copied.contains(notice.id), isLatest: index == 0, mark: mark, size: Metric.drop, style: style) { model.copy(notice.id, staysOpen: true) }
                         .offset(x: rect.minX, y: rect.minY + CGFloat(index) * (Metric.drop.height + Metric.dropSpacing))
                 }
             }
@@ -268,6 +274,7 @@ private struct Drop: View {
     let notice: CodeNotice
     /// `nil` : la grande goutte.
     let compact: Compact?
+    let hasRing: Bool
     let isLatest: Bool
     let mark: Island.Mark?
     let size: CGSize
@@ -279,10 +286,12 @@ private struct Drop: View {
         ZStack(alignment: .topLeading) {
             if !isSmall {
                 Color.clear.contentShape(Drop.shape).onTapGesture { if mark == nil { copy() } }.accessibilityHidden(true)
-                Ring(notice: notice, beats: mark == nil, icon: icon, logos: model.logos, settings: model.settings)
-                    .place(CGRect(x: 9, y: 9, width: 42, height: 42))
-                    .transition(.fade(in: 0.2, after: 0.1, out: 0.1))
-                Sender(notice: notice).place(CGRect(x: 60, y: 9, width: 148, height: 16), .leading).transition(.fade(in: 0.2, out: 0.08))
+                if hasRing {
+                    Ring(notice: notice, beats: mark == nil, icon: icon, logos: model.logos, settings: model.settings)
+                        .place(CGRect(x: 9, y: 9, width: 42, height: 42))
+                        .transition(.fade(in: 0.2, after: 0.1, out: 0.1))
+                }
+                Sender(notice: notice, hasRing: hasRing).place(CGRect(x: 60, y: 9, width: 148, height: 16), .leading).transition(.fade(in: 0.2, out: 0.08))
                 CopyButton(notice: notice, isLatest: isLatest, isConfirmed: mark?.isConfirmed == true, height: 28, style: style, action: copy)
                     .place(CGRect(x: size.width - 16 - 100, y: 16, width: 100, height: 28), .trailing)
                     .transition(.fade(in: 0.2, out: 0.08))
@@ -421,17 +430,27 @@ private struct Outline<Line: View>: View {
     }
 }
 
-/// « Banque Lumen · 10 min ». Un nom trop long garde toute la place : l'anneau montre déjà le temps.
+/// « Banque Lumen · 10 min ». Un nom trop long garde toute la place si l'anneau montre déjà le temps ; sinon, il est raccourci.
 private struct Sender: View {
     let notice: CodeNotice
+    let hasRing: Bool
 
     var body: some View {
         Group {
             if notice.hasKnownExpiry {
                 TimelineView(.periodic(from: .now, by: 5)) { context in
-                    ViewThatFits(in: .horizontal) {
-                        Text("\(notice.sender) · \(notice.minutesLeft(at: context.date)) min")
-                        Text(notice.sender)
+                    let time = " · \(notice.minutesLeft(at: context.date)) min"
+                    if hasRing {
+                        ViewThatFits(in: .horizontal) {
+                            Text(notice.sender + time)
+                            Text(notice.sender)
+                        }
+                    } else {
+                        HStack(spacing: 0) {
+                            Text(notice.sender)
+                            Text(time).fixedSize()
+                        }
+                        .accessibilityElement(children: .combine)
                     }
                 }
             } else {

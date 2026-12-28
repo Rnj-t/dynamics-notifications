@@ -49,6 +49,10 @@ enum Demo {
             $0.confirm(id: "sms", now: now - 10)
             $0.advance(to: now - 8)
         }
+        case "auto-long": freeze(mail, notice("tri", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 250)) {
+            $0.confirm(id: "tri", now: now - 10)
+            $0.advance(to: now - 8)
+        }
         case "copie": freeze(mail, sms, then: copied(after: 0.7))
         case "retour": freeze(mail, sms, then: copied(after: 1.4))
         case "coche": freeze(mail, sms, then: copied(after: 2.1))
