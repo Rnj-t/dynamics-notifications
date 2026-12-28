@@ -316,6 +316,20 @@ private extension Island {
         #expect(island.notch == .compact([sample("a")], isCopied: true), "la coche reste")
     }
 
+    /// Sans anneau, un code copié seul ne doit pas en retrouver un quand on le recopie.
+    @Test func codeCopieSeulPuisRecopie() {
+        var island = Island()
+        island.receive(sample("a"), now: t0)
+        #expect(island.copiedAlone.isEmpty, "pas encore copié")
+        island.confirm(id: "a", now: t0)
+        #expect(island.copiedAlone == ["a"])
+        _ = island.copy(id: "a", staysOpen: false, now: t0 + 3)
+        island.advance(to: t0 + 3.5)
+        #expect(island.copiedAlone == ["a"], "le liseré se trace encore")
+        island.advance(to: t0 + 6)
+        #expect(island.copiedAlone.isEmpty && island.isIdle)
+    }
+
     @Test func deuxCodesCopiesSeuls() {
         let a = sample("a", "111111"), b = sample("b", "222222")
         var island = Island()
@@ -329,6 +343,37 @@ private extension Island {
         island.advance(to: t0 + 5)
         guard case .expanded(_, mark: let mark) = island.notch else { return #expect(Bool(false)) }
         #expect(mark == .init(id: "b", isConfirmed: true), "le dernier reçu")
+    }
+
+    @Test func codeCopieSeulPartApresTrenteSecondes() {
+        var island = Island()
+        island.receive(sample("b", "222222"), now: t0)
+        island.receive(sample("a", "111111", at: 1), now: t0 + 1)
+        island.confirm(id: "a", now: t0 + 1)
+        island.advance(to: t0 + 8)
+        #expect(island.nextChange == t0 + 31)
+        island.advance(to: t0 + 30.9)
+        #expect(island.notices.map(\.id) == ["a", "b"])
+        island.advance(to: t0 + 31)
+        #expect(island.notch == .compact([sample("b", "222222")], isCopied: false), "un code pas encore copié reste")
+        let again = island.receive(sample("a", "111111", at: 1), now: t0 + 32)
+        #expect(!again, "il ne revient pas")
+    }
+
+    @Test func codeCopieSeulResteSousLePointeur() {
+        var island = Island()
+        island.receive(sample("a"), now: t0)
+        island.confirm(id: "a", now: t0)
+        island.advance(to: t0 + 7)
+        island.hover(true, now: t0 + 29)
+        island.advance(to: t0 + 45)
+        #expect(island.notch == .expanded([sample("a")], mark: nil))
+        island.hover(false, now: t0 + 46)
+        #expect(island.notch == .expanded([sample("a")], mark: nil), "le pointeur dépasse souvent sans le vouloir")
+        #expect(island.nextChange == t0 + 46 + Island.leaveDuration)
+        island.advance(to: t0 + 47)
+        #expect(island.isIdle)
+        #expect(island.nextChange == nil)
     }
 
     @Test func sourceCoupee() {
@@ -364,6 +409,12 @@ private extension Island {
         let prefs = DisplayPreferences()
         #expect(prefs.targets(among: [air, desk], pointer: nil) == ["air", "bureau"])
         #expect(prefs.style(air) == .dark)
+        #expect(prefs.style(desk) == .glass)
+    }
+
+    @Test func encocheToujoursEnNoir() {
+        let prefs = DisplayPreferences(choices: ["air": .init(style: .glass), "bureau": .init(style: .glass)])
+        #expect(prefs.style(air) == .dark, "un ancien choix du verre ne compte plus")
         #expect(prefs.style(desk) == .glass)
     }
 

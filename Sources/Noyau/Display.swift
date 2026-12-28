@@ -45,7 +45,8 @@ public struct DisplayPreferences: Equatable, Sendable {
     /// Un écran jamais vu reçoit les codes : mieux vaut un code de trop qu'un code manqué.
     public func isOn(_ screen: ConnectedScreen) -> Bool { choices[screen.id]?.isOn ?? true }
 
-    public func style(_ screen: ConnectedScreen) -> IslandStyle { choices[screen.id]?.style ?? (screen.hasNotch ? .dark : .glass) }
+    /// Autour d'une encoche, toujours en noir, même si le verre y avait été choisi : le verre est réservé aux gouttes.
+    public func style(_ screen: ConnectedScreen) -> IslandStyle { screen.hasNotch ? .dark : choices[screen.id]?.style ?? .glass }
 
     /// Où montrer un code qui arrive. Jamais vide s'il y a un écran : sinon, le code serait perdu.
     public func targets(among screens: [ConnectedScreen], pointer: String?) -> [String] {

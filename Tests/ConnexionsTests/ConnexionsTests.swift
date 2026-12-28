@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Network
 import SQLite3
 import Security
@@ -378,22 +379,62 @@ private func mail(_ code: Int) -> String { "From: Exemple <a@exemple.fr>\r\nSubj
 }
 
 @Suite struct LogoFinderTests {
-    private func find(_ domain: String, _ records: [String: [String]]) async throws -> Data? {
-        try await LogoFinder(records: { records[$0] ?? [] }, download: { Data($0.absoluteString.utf8) }).find(domain)
+    /// Un faux réseau : chaque adresse et ce qu'elle répond. Les autres n'existent pas. Une image inventée commence par « image ».
+    private func find(_ domain: String, _ records: [String: [String]] = [:], _ answers: [String: Result<String, Error>] = [:]) async throws -> Logo? {
+        try await LogoFinder(records: { records[$0] ?? [] }, download: { url, _ in
+            guard let answer = answers[url.absoluteString] else { throw LogoFinder.Failure(isLasting: true) }
+            return (Data(try answer.get().utf8), url)
+        }, isUsable: { $0.starts(with: Data("image".utf8)) }).find(domain)
     }
 
     @Test func remonteAuDomainePrincipal() async throws {
         let records = ["default._bimi.exemple.fr": ["v=BIMI1; l=https://exemple.fr/logo.svg"]]
-        #expect(try await find("mail.exemple.fr", records) == Data("https://exemple.fr/logo.svg".utf8))
-        #expect(try await find("autre.fr", records) == nil)
-        #expect(try await find("mail.exemple.fr", records.merging(["default._bimi.mail.exemple.fr": ["v=BIMI1; l="]]) { $1 }) == nil, "un refus arrête la recherche")
+        let answers: [String: Result<String, Error>] = ["https://exemple.fr/logo.svg": .success("logo"), "https://www.exemple.fr/favicon.ico": .success("image")]
+        #expect(try await find("mail.exemple.fr", records, answers) == Logo(data: Data("logo".utf8), origin: .brand))
+        #expect(try await find("autre.fr", records, answers) == nil)
+        #expect(try await find("mail.exemple.fr", records.merging(["default._bimi.mail.exemple.fr": ["v=BIMI1; l="]]) { $1 }, answers) == nil, "un refus arrête la recherche")
+    }
+
+    @Test func iconeDuSite() async throws {
+        let page = #"<link rel="apple-touch-icon" href="/grande.png"><link rel="icon" href="/petite.png">"#
+        let site = Logo(data: Data("image".utf8), origin: .site)
+        #expect(try await find("mail.exemple.fr", [:], ["https://www.exemple.fr/": .success(page), "https://www.exemple.fr/grande.png": .success("image")]) == site)
+        #expect(try await find("exemple.fr", [:], ["https://www.exemple.fr/": .success(page), "https://www.exemple.fr/grande.png": .success("page d’erreur"),
+                                                   "https://www.exemple.fr/petite.png": .success("image")]) == site)
+        #expect(try await find("exemple.fr", [:], ["https://exemple.fr/favicon.ico": .success("image")]) == site, "la page est refusée, pas l’icône")
+    }
+
+    @Test func pannes() async throws {
+        let outage = Result<String, Error>.failure(URLError(.notConnectedToInternet))
+        await #expect(throws: URLError.self) { try await find("exemple.fr", [:], ["https://www.exemple.fr/": outage]) }
+        #expect(try await find("exemple.fr", [:], ["https://www.exemple.fr/": outage, "https://exemple.fr/favicon.ico": .success("image")]) != nil)
+        #expect(try await find("exemple.fr", [:], ["https://www.exemple.fr/": .failure(URLError(.cannotFindHost))]) == nil)
+    }
+
+    @Test func imageUtilisable() throws {
+        func png(_ side: Int) throws -> Data {
+            let context = try #require(CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            let data = NSMutableData()
+            let destination = try #require(CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil))
+            CGImageDestinationAddImage(destination, try #require(context.makeImage()), nil)
+            #expect(CGImageDestinationFinalize(destination))
+            return data as Data
+        }
+        #expect(LogoFinder.isUsable(try png(48)))
+        #expect(!LogoFinder.isUsable(try png(32)))
+        #expect(LogoFinder.isUsable(Data(#"<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>"#.utf8)))
+        #expect(!LogoFinder.isUsable(Data("<!doctype html><html><svg></svg></html>".utf8)))
     }
 
     /// Le vrai DNS et un vrai logo, sur la machine de GitHub seulement.
     @Test func vraiLogo() async throws {
         guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else { return }
-        let data = try #require(try await LogoFinder().find("paypal.com"))
-        #expect(String(decoding: data, as: UTF8.self).contains("<svg"))
+        let logo = try #require(try await LogoFinder().find("paypal.com"))
+        #expect(logo.origin == .brand)
+        #expect(String(decoding: logo.data, as: UTF8.self).contains("<svg"))
+        // Un site qui ne publie pas de logo pour ses mails.
+        #expect(try await LogoFinder().find("swift.org")?.origin == .site)
         #expect(try await LogoFinder().find("absent.exemple.invalid") == nil)
     }
 }

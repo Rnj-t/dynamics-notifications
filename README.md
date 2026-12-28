@@ -29,10 +29,11 @@ Mettre l'app à la corbeille à la main laisse l'accès à Gmail dans le trousse
 ## Ce que fait l'app
 
 - Repérer un code de connexion dans un message, et ignorer les montants, numéros de commande, codes promo et codes postaux.
-- L'afficher autour de l'encoche, ou dans une goutte sous la barre des menus sur un écran sans encoche. Pour chaque écran, tu choisis s'il reçoit les codes, et en noir ou en Liquid Glass.
+- L'afficher autour de l'encoche, ou dans une goutte sous la barre des menus sur un écran sans encoche. Pour chaque écran, tu choisis s'il reçoit les codes. Sans encoche, tu choisis aussi entre le noir et le Liquid Glass.
 - Montrer le temps qui reste, puis se réduire à l'expéditeur, au code et au minuteur. Au survol, tous les codes reviennent.
-- Montrer le logo de l'expéditeur d'un mail, s'il en publie un, sinon son initiale.
+- Montrer le logo de l'expéditeur d'un mail, sinon l'icône de son site, sinon son initiale. La première fois, le code n'attend pas le logo : il arrive ensuite, et reste pour les fois suivantes.
 - Le copier d'un clic, ou dès son arrivée si tu l'actives, en le signalant comme confidentiel aux gestionnaires de presse-papiers.
+- Retirer de l'écran un code copié dès son arrivée, au bout de 30 secondes. Le presse-papiers le garde.
 
 ## Tes données
 
@@ -40,7 +41,8 @@ Ces règles guident le développement :
 
 - Les codes restent en mémoire : ni enregistrés sur le disque, ni écrits dans le journal.
 - Les messages sont lus sur ton Mac et n'en sortent pas. L'app se connecte à Google, pour lire tes mails, à GitHub, pour les mises à jour, et aux serveurs des marques, pour leurs logos.
-- Pour montrer le logo de l'expéditeur d'un mail, elle demande au DNS où sa marque le publie (norme BIMI), puis le télécharge. Le serveur qui l'héberge voit ton adresse IP. Elle ne le fait que si Gmail a authentifié l'expéditeur, garde les logos en mémoire seulement, et tu peux la désactiver dans les réglages.
+- Pour montrer le logo de l'expéditeur d'un mail, elle demande au DNS où sa marque le publie (norme BIMI), puis le télécharge. Si la marque n'en publie pas, elle prend l'icône de son site. Le serveur contacté voit ton adresse IP. Elle ne le fait qu'à l'arrivée d'un code, et si Gmail a authentifié l'expéditeur.
+- Les logos sont gardés dans `~/Library/Caches/app.dynamicnotifications/logos`, un fichier par domaine : ce dossier montre donc quelles marques t'ont envoyé un code. Un logo est renouvelé après 90 jours, une recherche sans résultat est refaite après 30 jours, au code suivant. Désactiver les logos dans les réglages, ou désinstaller l'app, efface ce dossier.
 - L'accès à Gmail et ta clé Google sont dans le trousseau de macOS. Déconnecter Gmail efface l'accès et garde la clé, que Google ne montre qu'une fois.
 - Le journal, `~/Library/Logs/Dynamic Notifications.log`, parle seulement des mises à jour et de la désinstallation.
 - Aucune statistique d'usage.
@@ -54,6 +56,7 @@ Ces règles guident le développement :
   - `IslandLayout` : où dessiner autour de l'encoche.
   - `DisplayPreferences` : les écrans qui reçoivent les codes, et leur style.
   - `Bimi` : lit où une marque publie son logo.
+  - `SiteIcon`, `LogoShelf` : l'icône d'un site et sa place dans le rond, puis les logos gardés sur le disque.
   - `Release`, `UpdateState` : la version publiée, et les étapes d'une mise à jour.
   - `ImapReader`, `MailMessage`, `GoogleAuth`, `GoogleKey` : lisent les réponses de Gmail, les mails, la connexion Google et le fichier de la clé.
 - `Sources/Connexions` : Gmail (IMAP IDLE, boîte ouverte en lecture seule) et Messages (`chat.db`, en lecture seule). Testées sur Mac avec un faux serveur et une fausse base.

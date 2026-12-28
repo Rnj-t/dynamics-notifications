@@ -135,7 +135,23 @@ mouvement
 defaults write com.apple.universalaccess reduceMotion -bool false || echo "Réglage refusé : rien ne sera animé"
 sleep 1
 mouvement
-filmer() { screencapture -v -V 6 -x -R "$((milieu - 300)),0,600,300" "dist/$1.mov" & film=$!; sleep 1.5; }
+filmer() { screencapture -v -V "${2:-6}" -x -R "$((milieu - 300)),0,600,300" "dist/$1.mov" & film=$!; duree=${2:-6}; sleep 1.5; }
+finir() { # un film bloqué ne doit pas bloquer tout l'essai
+  for _ in $(seq $((duree + 20))); do kill -0 $film 2>/dev/null || { wait $film; return; }; sleep 1; done
+  echo "Film bloqué. Processeur de l'app : $(ps -axo %cpu=,comm= | grep DynamicNotifications || true)" >&2
+  screencapture -x dist/echec.png
+  exit 1
+}
+for forme in encoche noir verre; do
+  echo "— Arrivée, réduction et départ : $forme"
+  "$travail/survoler" 20 500
+  open -n "$app" --args --demo --$forme --etape parcours --fond "$PWD/Outils/fond.svg"
+  filmer parcours-$forme 18
+  finir
+  screencapture -x -R "$((milieu - 300)),0,600,200" "dist/parcours-$forme-fin.png"
+  echo "Processeur de l'app, sans code affiché : $(ps -axo %cpu=,comm= | grep DynamicNotifications)"
+  fermer
+done
 echo "— Autour de l'encoche : copier, puis rouvrir au survol"
 "$travail/survoler" 20 500
 open -n "$app" --args --demo --encoche --etape joue --fond "$PWD/Outils/fond.svg"
@@ -143,7 +159,7 @@ sleep 2.5
 filmer film-encoche
 "$travail/survoler" $((milieu + 135)) 58 clic
 attendre 482913
-wait $film
+finir
 "$travail/survoler" $milieu 100
 "$travail/survoler" $((milieu + 120)) 16
 sleep 1
@@ -159,7 +175,7 @@ sleep 2.5
 filmer film-gouttes
 "$travail/survoler" $bouton $goutte clic
 attendre 482913
-wait $film
+finir
 fermer
 capturer encoche-sms --encoche --etape sms
 capturer encoche-mail --encoche --etape mail
@@ -169,12 +185,21 @@ capturer encoche-trois --encoche --etape trois
 capturer encoche-sans-duree --encoche --etape sans-duree
 for etape in reduit reduit-deux reduit-long reduit-sans-duree reduit-copie copie retour coche; do capturer encoche-$etape --encoche --etape $etape; done
 capturer encoche-initiale --encoche --etape initiale
+capturer encoche-auto-long --encoche --etape auto-long
+capturer verre-auto-long --etape auto-long --verre
+capturer encoche-gmail-plein --encoche --etape gmail-plein
+capturer verre-gmail-plein --etape gmail-plein --verre
+capturer verre-gmail-plein-sombre --etape gmail-plein --verre --sombre
+capturer noir-gmail-plein --etape gmail-plein --noir
+capturer verre-initiale-sombre --etape initiale --verre --sombre
 capturer encoche-reduit-mail --encoche --etape reduit-mail
 capturer verre-initiale --etape initiale --verre
 capturer verre-reduit-mail --etape reduit-mail --verre
+capturer encoche-icones --encoche --etape icones
+capturer verre-icones --etape icones --verre
 capturer encoche-panne --encoche --etape panne
+# Un ancien choix du verre : l'encoche reste en noir.
 capturer encoche-verre --encoche --etape sms --verre
-capturer encoche-verre-reduit --encoche --etape reduit --verre
 capturer verre-copie --etape copie --verre
 capturer verre-sms --etape sms --verre
 capturer verre-sms-sombre --etape sms --verre --sombre

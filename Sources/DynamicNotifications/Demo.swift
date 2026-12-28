@@ -24,6 +24,8 @@ enum Demo {
             if Arguments.contains("--noir") { settings.display.choices[screen.info.id] = .init(style: .dark) }
         }
         model.logos.show(Data(logo.utf8), for: "atelier-velo.exemple")
+        model.logos.show(Data(wideIcon.utf8), origin: .site, for: "marche-azur.exemple")
+        model.logos.show(Data(fullIcon.utf8), origin: .site, for: "lumio.exemple")
         let now = Date()
         let sms = notice("sms", "482913", "Banque Lumen", .messages, minutes: 10, age: 10), mail = notice("mail", "730164", "Atelier Vélo", .gmail, domain: "atelier-velo.exemple", minutes: 10, age: 370)
         /// Les codes arrivent, puis `then` amène au moment voulu.
@@ -43,10 +45,15 @@ enum Demo {
         switch Arguments.value("--etape") {
         case "mail": freeze(mail)
         case "deux": freeze(mail, sms)
+        case "icones": freeze(notice("plein", "915027", "Lumio", .gmail, domain: "lumio.exemple", minutes: 10, age: 200), notice("large", "268450", "Marché Azur", .gmail, domain: "marche-azur.exemple", minutes: 10, age: 100))
         case "trois": freeze(notice("tri", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 250), mail, sms)
         case "sans-duree": freeze(notice("sms", "482913", "Banque Lumen", .messages, minutes: nil, age: 10))
         case "auto": freeze(sms) {
             $0.confirm(id: "sms", now: now - 10)
+            $0.advance(to: now - 8)
+        }
+        case "auto-long": freeze(mail, notice("tri", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 250)) {
+            $0.confirm(id: "tri", now: now - 10)
             $0.advance(to: now - 8)
         }
         case "copie": freeze(mail, sms, then: copied(after: 0.7))
@@ -54,6 +61,8 @@ enum Demo {
         case "coche": freeze(mail, sms, then: copied(after: 2.1))
         case "reduit-mail": freeze(mail, then: compact)
         case "initiale": freeze(notice("tri", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 250))
+        // L'anneau plein et la pastille Gmail, blancs tous les deux.
+        case "gmail-plein": freeze(notice("cli", "615204", "Clinique Exemple", .gmail, minutes: 15, age: 5))
         case "reduit": freeze(sms, then: compact)
         case "reduit-deux": freeze(mail, sms, then: compact)
         case "reduit-long": freeze(mail, sms, notice("long", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 10), then: compact)
@@ -66,6 +75,19 @@ enum Demo {
         case "joue":
             model.receive(mail)
             model.receive(sms)
+        // Tout le parcours, sans clic, pour le filmer : un code, un deuxième, la réduction, puis l'un et l'autre expirent.
+        case "parcours":
+            showPulse()
+            let start = Date() + 3
+            func arrive(after delay: TimeInterval, _ id: String, _ code: String, _ sender: String, _ source: NoticeSource, domain: String? = nil, expiresAfter end: TimeInterval) {
+                Timer.scheduledTimer(withTimeInterval: 3 + delay, repeats: false) { _ in
+                    MainActor.assumeIsolated {
+                        _ = model.receive(CodeNotice(id: id, code: DetectedCode(value: code, validMinutes: 10), sender: sender, senderDomain: domain, source: source, receivedAt: start + end - 600))
+                    }
+                }
+            }
+            arrive(after: 0, "mail", "730164", "Atelier Vélo", .gmail, domain: "atelier-velo.exemple", expiresAfter: 11)
+            arrive(after: 2, "sms", "482913", "Banque Lumen", .messages, expiresAfter: 9.5)
         case "panne":
             var island = Island()
             island.warn(.gmail, now: now)
@@ -108,6 +130,14 @@ enum Demo {
     <path d="M14.5 29l6-12h9l4 12M20.5 17l4 12 5-12M18 17h5M29.5 17l-1-3h4"/></g></svg>
     """
 
+    /// Deux icônes de sites inventés : l'une a besoin d'une marge dans le rond, l'autre le remplit.
+    private static let wideIcon = """
+    <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><path d="M2 48L32 23v50z" fill="#e0342b"/><path d="M94 48L64 23v50z" fill="#1b56c4"/><circle cx="48" cy="48" r="10" fill="#1b56c4"/></svg>
+    """
+    private static let fullIcon = """
+    <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect x="1" y="1" width="94" height="94" rx="20" fill="#f2b705"/><path d="M38 28v40h24" fill="none" stroke="#222222" stroke-width="10"/></svg>
+    """
+
     private static func showBackdrop() {
         guard let screen = NSScreen.main, let path = Arguments.value("--fond"), let image = NSImage(contentsOfFile: path) else { return }
         show(screen.frame, level: .normal) { Image(nsImage: image).resizable().scaledToFill() }
@@ -115,6 +145,16 @@ enum Demo {
         // L'encoche réelle cache tout ce qui passe dessous.
         show(CGRect(x: screen.frame.midX - 90, y: screen.frame.maxY - 32, width: 180, height: 32), level: NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)) {
             UnevenRoundedRectangle(bottomLeadingRadius: 12, bottomTrailingRadius: 12, style: .continuous).fill(.black)
+        }
+    }
+
+    /// Un point qui bouge sans arrêt, en bas à droite du film : macOS ne finit pas d'enregistrer un écran immobile.
+    private static func showPulse() {
+        guard let screen = NSScreen.main else { return }
+        show(CGRect(x: screen.frame.midX + 284, y: screen.frame.maxY - 296, width: 12, height: 12), level: .floating) {
+            TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+                Circle().fill(.white).opacity(0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 6))
+            }
         }
     }
 
