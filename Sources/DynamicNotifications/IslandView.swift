@@ -10,31 +10,46 @@ struct IslandView: View {
     let style: IslandStyle
     /// La fenêtre, en coordonnées de macOS : elle ne bouge pas, tout s'y place en points fixes.
     let window: CGRect
+    /// Une fenêtre s'ouvre avec le code déjà reçu : partir de rien, pour que son arrivée s'anime aussi.
+    @State private var hasAppeared = false
+    /// Les codes ouverts juste avant le changement en cours.
+    @State private var openRows = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let isAttached = layout.isAttached(style)
-        let phase = model.island.phase(isAttached: isAttached), frame = layout.frame(phase, style)
-        let rect = CGRect(x: frame.minX - window.minX, y: window.maxY - frame.maxY, width: frame.width, height: frame.height)
+        let phase = hasAppeared ? model.island.phase(isAttached: isAttached) : .idle
+        let rect = inWindow(layout.frame(phase, style))
         ZStack(alignment: .topLeading) {
             if isAttached {
-                NotchIsland(model: model, phase: phase, copied: model.island.copiedAlone, rect: rect, notchHeight: layout.notch?.height ?? 0)
+                NotchIsland(model: model, phase: phase, copied: model.island.copiedAlone, rect: rect, notch: inWindow(layout.frame(.idle, style)))
             } else {
                 Drops(model: model, phase: phase, copied: model.island.copiedAlone, rect: rect, style: style)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .animation(reduceMotion ? nil : motion(phase), value: phase)
+        .onChange(of: phase) { openRows = $1.rows }
+        .onAppear { hasAppeared = true }
         .ignoresSafeArea()
     }
 
-    /// Un léger rebond en s'ouvrant, aucun en se repliant.
+    private func inWindow(_ frame: CGRect) -> CGRect {
+        CGRect(x: frame.minX - window.minX, y: window.maxY - frame.maxY, width: frame.width, height: frame.height)
+    }
+
+    /// Un léger rebond en s'ouvrant, aucun en se repliant ou quand un code s'en va.
     private func motion(_ phase: Island.Phase) -> Animation {
         switch phase {
-        case .expanded, .alert: .spring(duration: 0.42, bounce: 0.16)
-        default: .spring(duration: 0.4, bounce: 0)
+        case .expanded, .alert: phase.rows < openRows ? .close : .open
+        default: .close
         }
     }
+}
+
+private extension Animation {
+    static let open = Animation.spring(duration: 0.42, bounce: 0.16)
+    static let close = Animation.spring(duration: 0.4, bounce: 0)
 }
 
 // MARK: - Autour de l'encoche
@@ -76,7 +91,8 @@ private struct NotchIsland: View {
     /// Les codes que l'app a copiés seule : déjà prêts à coller, ils n'ont pas d'anneau.
     let copied: Set<String>
     let rect: CGRect
-    let notchHeight: CGFloat
+    /// L'encoche elle-même : le contenu en sort et y rentre.
+    let notch: CGRect
 
     /// Le code affiché en petit, ou en train de remonter dans l'encoche.
     private enum Place: Equatable {
@@ -110,32 +126,43 @@ private struct NotchIsland: View {
         }
     }
 
+    /// Le dernier code affiché rentre dans l'encoche. S'il en reste un autre, il lui laisse la place.
+    private var isLast: Bool {
+        switch phase {
+        case .expanded(let notices, _), .compact(let notices, _): notices.count == 1
+        default: model.island.notices.isEmpty
+        }
+    }
+
     var body: some View {
-        let ear: CGFloat = isOpen ? 10 : 6, radius: CGFloat = isOpen ? 26 : 12
+        // Sans contenu, la forme se confond avec l'encoche.
+        let isEmpty = phase == .idle
+        let ear: CGFloat = isOpen ? 10 : isEmpty ? 0 : 6, radius: CGFloat = isOpen ? 26 : isEmpty ? 10 : 12
         let shape = NotchShape(rect: rect, ear: ear, radius: radius)
         ZStack(alignment: .topLeading) {
             if let title {
                 Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.quiet)
-                    .place(CGRect(x: rect.minX + Metric.margin, y: 0, width: Metric.header - Metric.margin, height: notchHeight), .leading)
-                    .transition(.fade(in: 0.2, out: 0.08))
+                    .place(CGRect(x: rect.minX + Metric.margin, y: 0, width: Metric.header - Metric.margin, height: notch.height), .leading)
+                    .id(title)
+                    .transition(.focus(CGRect(x: rect.minX + Metric.margin, y: 0, width: Metric.header - Metric.margin, height: notch.height), .detail))
             }
             if case .expanded(let notices, _) = phase {
                 ForEach(1..<max(1, notices.count), id: \.self) { index in
                     Capsule().fill(.white.opacity(0.2))
-                        .place(CGRect(x: rect.minX + Metric.margin + textInset, y: rowTop(index) - Metric.spacing / 2 - 1, width: rect.width - 2 * Metric.margin - textInset, height: 2))
-                        .transition(.fade(in: 0.2, out: 0.08))
+                        .place(CGRect(x: rect.minX + Metric.margin + textInset, y: rowTop(index) - Metric.spacing / 2 - 1, width: rect.width - 2 * Metric.margin - textInset, height: 2), .center, .detail)
                 }
             }
             ForEach(cards, id: \.notice.id) { card($0.notice, $0.place) }
             if case .compact(let notices, let isCopied) = phase, let notice = notices.first {
+                let senderRect = CGRect(x: rect.minX + 40, y: 0, width: 84, height: rect.height)
                 SmallSender(notice: notice, isCopied: isCopied, style: .dark)
-                    .place(CGRect(x: rect.minX + 40, y: 0, width: 84, height: rect.height), .leading)
-                    .transition(.fade(in: 0.24, after: 0.28, out: 0.08))
+                    .place(senderRect, .leading)
+                    .id(notice.id)
+                    .transition(.focus(senderRect, .init(in: 0.24, after: 0.28, out: 0.08)))
             }
             if case .alert(let source) = phase {
                 AlertRow(source: source, style: .dark) { model.repair(source) }
-                    .place(CGRect(x: rect.minX + Metric.margin, y: rowTop(0), width: rect.width - 2 * Metric.margin, height: Metric.row))
-                    .transition(.fade(in: 0.2, out: 0.08))
+                    .place(CGRect(x: rect.minX + Metric.margin, y: rowTop(0), width: rect.width - 2 * Metric.margin, height: Metric.row), .center, .detail)
             }
             if case .expanded(_, let mark?) = phase {
                 Outline(duration: 0.6, bounds: rect.insetBy(dx: -12, dy: 0)) {
@@ -155,7 +182,7 @@ private struct NotchIsland: View {
     private let textInset: CGFloat = 57
 
     private func rowTop(_ index: Int) -> CGFloat {
-        notchHeight + Metric.underNotch + CGFloat(index) * (Metric.row + Metric.spacing)
+        notch.height + Metric.underNotch + CGFloat(index) * (Metric.row + Metric.spacing)
     }
 
     /// Chaque élément garde son identité d'une phase à l'autre : il glisse vers sa nouvelle place.
@@ -163,34 +190,36 @@ private struct NotchIsland: View {
         let row = place.row
         let top = rowTop(row ?? 0), left = rect.minX + (row == nil ? 12 : Metric.margin), right = rect.maxX - (row == nil ? 12 : Metric.margin)
         let mark = phase.mark(on: notice)
-        ZStack(alignment: .topLeading) {
+        // Pas de ZStack : chaque élément doit arriver et partir à sa façon, et seule la vue la plus haute s'anime.
+        Group {
             if row != nil {
                 Color.clear.contentShape(Rectangle()).onTapGesture { if mark == nil { model.copy(notice.id, staysOpen: false) } }
                     .place(CGRect(x: left, y: top, width: right - left, height: Metric.row))
                     .accessibilityHidden(true)
                 if !copied.contains(notice.id) {
                     Ring(notice: notice, beats: mark == nil, icon: 36, logos: model.logos, settings: model.settings)
-                        .place(CGRect(x: left, y: top - 2, width: 48, height: 48))
-                        .transition(.fade(in: 0.2, after: 0.1, out: 0.1))
+                        .place(CGRect(x: left, y: top - 2, width: 48, height: 48), .center, .detail)
                 }
                 Sender(notice: notice, hasRing: !copied.contains(notice.id))
-                    .place(CGRect(x: left + textInset, y: top, width: right - left - textInset - 90, height: 16), .leading)
-                    .transition(.fade(in: 0.2, out: 0.08))
+                    .place(CGRect(x: left + textInset, y: top, width: right - left - textInset - 90, height: 16), .leading, .detail)
                 CopyButton(notice: notice, isLatest: row == 0, isConfirmed: mark?.isConfirmed == true, height: 32, style: .dark) { model.copy(notice.id, staysOpen: false) }
-                    .place(CGRect(x: right - 110, y: top + 6, width: 110, height: 32), .trailing)
-                    .transition(.fade(in: 0.2, out: 0.12))
+                    .place(CGRect(x: right - 110, y: top + 6, width: 110, height: 32), .trailing, .detail)
             }
             let icon: CGFloat = row == nil ? 20 : 36
+            // Au centre de l'anneau, même quand il n'y en a pas : les codes restent alignés.
+            let iconRect = CGRect(x: row == nil ? left : left + 6, y: row == nil ? (rect.height - icon) / 2 : top + 4, width: icon, height: icon)
             SenderIcon(notice: notice, size: icon, messagesRadius: row == nil ? 5 : 18, hasBadge: row != nil, logos: model.logos, settings: model.settings)
-                .place(CGRect(x: row == nil ? left : left + 6, y: row == nil ? (rect.height - icon) / 2 : top + 4, width: icon, height: icon))
+                .place(iconRect)
+                .transition(travel(iconRect, from: CGPoint(x: notch.minX + 22, y: notch.midY), scale: 20 / icon, anchor: .center, row))
             if place != .checked {
                 let width: CGFloat = row == nil ? 110 : right - left - textInset - 90
                 let isTrailing = place == .compact
+                let codeRect = CGRect(x: isTrailing ? right - width : left + (row == nil ? 28 : textInset), y: row == nil ? 0 : top + 16, width: width, height: row == nil ? rect.height : 28)
                 Text(notice.code.display).codeFont(size: row == nil ? 14 : 26, weight: row == nil ? .semibold : .bold).foregroundStyle(.white)
                     .accessibilityLabel(notice.code.spelled)
-                    .place(CGRect(x: isTrailing ? right - width : left + (row == nil ? 28 : textInset), y: row == nil ? 0 : top + 16, width: width, height: row == nil ? rect.height : 28),
-                           isTrailing ? .trailing : .leading)
-                    .transition(.fade(in: 0.2, out: 0.06))
+                    .place(codeRect, isTrailing ? .trailing : .leading)
+                    // Six chiffres en petit font une soixantaine de points : centrés, ils sont cachés par l'encoche.
+                    .transition(travel(codeRect, from: CGPoint(x: notch.midX + (isTrailing ? 30 : -30), y: notch.midY), scale: row == nil ? 1 : 14 / 26, anchor: isTrailing ? .trailing : .leading, row))
             }
             if place == .compact, case .compact(let notices, _) = phase, notices.count > 1 {
                 // À gauche du code, du côté de l'encoche.
@@ -209,11 +238,19 @@ private struct NotchIsland: View {
                 }
                 .foregroundStyle(Palette.green(.dark))
                 .place(CGRect(x: right - 80, y: 0, width: 80, height: rect.height), .trailing)
-                .transition(.fade(in: 0.16, after: 0.1, out: 0.12))
+                .transition(.fade(in: 0.16, after: 0.1, leaving: isLast ? .slide(x: notch.maxX - rect.maxX) : nil, out: 0.12))
             }
         }
-        // En petit, un code n'apparaît qu'après un autre : sur place, quand l'encoche s'est élargie.
-        .transition(row == nil ? .fade(in: 0.24, after: 0.3, out: 0.14) : .fade(in: 0.2, out: 0.1))
+    }
+
+    /// L'icône et le code sortent de l'encoche en grandissant, et y rentrent. Les codes suivants apparaissent à leur place.
+    private func travel(_ rect: CGRect, from start: CGPoint, scale: CGFloat, anchor: UnitPoint, _ row: Int?) -> AnyTransition {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .identity }
+        if let row, row > 0 { return .focus(rect, .detail) }
+        let end = CGPoint(x: rect.minX + rect.width * anchor.x, y: rect.midY)
+        let hidden = AnyTransition.modifier(active: Travel(rect: rect, anchor: anchor, scale: scale, offset: CGSize(width: start.x - end.x, height: start.y - end.y)),
+                                            identity: Travel(rect: rect, anchor: anchor, scale: 1, offset: .zero))
+        return .asymmetric(insertion: hidden.animation(isOpen ? .open : .close), removal: isLast ? hidden.animation(.close) : .opacity.animation(.linear(duration: 0.1)))
     }
 }
 
@@ -235,30 +272,40 @@ private struct Drops: View {
         }
     }
 
+    private var compact: Drop.Compact? {
+        guard case .compact(let notices, let isCopied) = phase else { return nil }
+        return .init(others: notices.count - 1, isCopied: isCopied)
+    }
+
     var body: some View {
         // Un élément supprimé garde sa place pendant qu'il s'efface.
         ZStack(alignment: .topLeading) {
             ForEach(Array(notices.enumerated()), id: \.element.id) { index, notice in
-                if case .compact(let all, let isCopied) = phase {
-                    Drop(model: model, notice: notice, compact: .init(others: all.count - 1, isCopied: isCopied), hasRing: false, isLatest: true, mark: nil, size: rect.size, style: style) {}
-                        .offset(x: rect.minX, y: rect.minY)
-                } else {
-                    let mark = phase.mark(on: notice)
-                    Drop(model: model, notice: notice, compact: nil, hasRing: !copied.contains(notice.id), isLatest: index == 0, mark: mark, size: Metric.drop, style: style) { model.copy(notice.id, staysOpen: true) }
-                        .offset(x: rect.minX, y: rect.minY + CGFloat(index) * (Metric.drop.height + Metric.dropSpacing))
+                // La même goutte dans les deux tailles : elle rétrécit et grandit, au lieu de partir et de revenir.
+                let mark = phase.mark(on: notice), size = compact == nil ? Metric.drop : rect.size
+                Drop(model: model, notice: notice, compact: compact, hasRing: !copied.contains(notice.id), isLatest: index == 0, mark: mark, size: size, style: style) {
+                    if compact == nil { model.copy(notice.id, staysOpen: true) }
                 }
+                .offset(x: rect.minX, y: rect.minY + CGFloat(index) * (Metric.drop.height + Metric.dropSpacing))
+                // Elle n'arrive en petit qu'à la place d'une autre, qui remonte : sur place, pour ne pas la croiser.
+                .transition(index == 0 ? .drop(insertion: compact == nil ? nil : .fade(in: 0.2, out: 0), distance: distance(size.height)) : .lowerDrop(isCopied: mark != nil))
+                // Une goutte copiée sous une autre remonte derrière elle.
+                .zIndex(Double(-index))
             }
-            .transition(.drop)
             if case .alert(let source) = phase {
                 AlertRow(source: source, style: style) { model.repair(source) }
                     .padding(.leading, 12).padding(.trailing, 16)
                     .frame(width: rect.width, height: rect.height)
                     .modifier(DropSurface(style: style))
                     .offset(x: rect.minX, y: rect.minY)
-                    .transition(.fade(in: 0.2, out: 0.12))
+                    .transition(.drop(distance: distance(rect.height)))
+                    .zIndex(-1)
             }
         }
     }
+
+    /// De sa place jusqu'au-dessus de l'écran, ombre comprise.
+    private func distance(_ height: CGFloat) -> CGFloat { rect.minY + height + 24 }
 }
 
 private struct Drop: View {
@@ -629,7 +676,50 @@ private struct Place: ViewModifier, Animatable {
     }
 }
 
+/// Un élément secondaire : net à sa place, flou et un peu plus petit en arrivant et en partant.
+private struct Focus: ViewModifier {
+    let rect: CGRect
+    let isSharp: Bool
+
+    func body(content: Content) -> some View {
+        content.scaleEffect(isSharp ? 1 : 0.92, anchor: rect.anchor(.center)).blur(radius: isSharp ? 0 : 6).opacity(isSharp ? 1 : 0)
+    }
+}
+
+/// Le trajet entre l'encoche et la place d'un élément.
+private struct Travel: ViewModifier {
+    let rect: CGRect
+    let anchor: UnitPoint
+    let scale: CGFloat
+    let offset: CGSize
+
+    func body(content: Content) -> some View {
+        content.scaleEffect(scale, anchor: rect.anchor(anchor)).offset(offset)
+    }
+}
+
+/// Quand un élément secondaire arrive et repart, en secondes.
+private struct FocusTime {
+    let duration: Double, delay: Double, out: Double
+
+    init(in duration: Double, after delay: Double, out: Double) { (self.duration, self.delay, self.out) = (duration, delay, out) }
+
+    /// Après le passage du code, qui traverse leur place.
+    static let detail = FocusTime(in: 0.16, after: 0.12, out: 0.1)
+}
+
+private extension CGRect {
+    /// `place` décale le dessin sans déplacer son cadre, resté en haut à gauche : le point d'appui doit suivre le dessin.
+    func anchor(_ point: UnitPoint) -> UnitPoint {
+        UnitPoint(x: point.x + minX / max(1, width), y: point.y + minY / max(1, height))
+    }
+}
+
 private extension View {
+    func place(_ rect: CGRect, _ alignment: Alignment, _ time: FocusTime) -> some View {
+        place(rect, alignment).transition(.focus(rect, time))
+    }
+
     func codeFont(size: CGFloat, weight: Font.Weight) -> some View { modifier(CodeFont(size: size, weight: weight)) }
 
     /// À une place fixe, comptée depuis le coin haut gauche.
@@ -639,20 +729,41 @@ private extension View {
 }
 
 private extension AnyTransition {
-    /// Une goutte copiée s'en va vers le haut.
-    static var drop: AnyTransition {
+    /// Une goutte descend du haut de l'écran et y remonte.
+    static func drop(insertion: AnyTransition? = nil, distance: CGFloat) -> AnyTransition {
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .identity }
-        return .asymmetric(insertion: .fade(in: 0.2, out: 0), removal: .offset(y: -12).combined(with: .opacity).animation(.linear(duration: 0.12)))
+        let above = AnyTransition.offset(y: -distance)
+        return .asymmetric(insertion: insertion ?? above.animation(.open), removal: above.animation(.close))
     }
 
-    static func fade(in duration: Double, after delay: Double = 0, out: Double) -> AnyTransition {
+    /// Une goutte sous une autre. Copiée, elle remonte derrière ; sinon, elle s'efface quand les gouttes se réduisent.
+    static func lowerDrop(isCopied: Bool) -> AnyTransition {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .identity }
+        let behind = AnyTransition.offset(y: -Metric.drop.height - Metric.dropSpacing).animation(.close).combined(with: .opacity.animation(.linear(duration: 0.2)))
+        let short = AnyTransition.offset(y: -12).combined(with: .opacity).animation(.linear(duration: 0.12))
+        return .asymmetric(insertion: .fade(in: 0.2, out: 0), removal: isCopied ? behind : short)
+    }
+
+    static func slide(x: CGFloat) -> AnyTransition { .offset(x: x).animation(.close) }
+
+    static func focus(_ rect: CGRect, _ time: FocusTime) -> AnyTransition {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .identity }
+        let blurred = AnyTransition.modifier(active: Focus(rect: rect, isSharp: false), identity: Focus(rect: rect, isSharp: true))
+        return .asymmetric(insertion: blurred.animation(.linear(duration: time.duration).delay(time.delay)), removal: blurred.animation(.linear(duration: time.out)))
+    }
+
+    /// `leaving` : un autre départ qu'un fondu.
+    static func fade(in duration: Double, after delay: Double = 0, leaving: AnyTransition? = nil, out: Double) -> AnyTransition {
         // Sinon, l'ancien contenu s'efface par-dessus un dessin déjà changé.
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .identity }
-        return .asymmetric(insertion: .opacity.animation(.linear(duration: duration).delay(delay)), removal: .opacity.animation(.linear(duration: out)))
+        return .asymmetric(insertion: .opacity.animation(.linear(duration: duration).delay(delay)), removal: leaving ?? .opacity.animation(.linear(duration: out)))
     }
 }
 
 private extension Island.Phase {
+    /// Les codes ouverts.
+    var rows: Int { if case .expanded(let notices, _) = self { notices.count } else { 0 } }
+
     func mark(on notice: CodeNotice) -> Island.Mark? {
         if case .expanded(_, let mark?) = self, mark.id == notice.id { return mark }
         return nil

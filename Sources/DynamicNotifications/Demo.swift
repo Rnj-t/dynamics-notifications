@@ -72,6 +72,18 @@ enum Demo {
         case "joue":
             model.receive(mail)
             model.receive(sms)
+        // Tout le parcours, sans clic, pour le filmer : un code, un deuxième, la réduction, puis l'un et l'autre expirent.
+        case "parcours":
+            let start = Date() + 3
+            func arrive(after delay: TimeInterval, _ id: String, _ code: String, _ sender: String, _ source: NoticeSource, domain: String? = nil, expiresAfter end: TimeInterval) {
+                Timer.scheduledTimer(withTimeInterval: 3 + delay, repeats: false) { _ in
+                    MainActor.assumeIsolated {
+                        _ = model.receive(CodeNotice(id: id, code: DetectedCode(value: code, validMinutes: 10), sender: sender, senderDomain: domain, source: source, receivedAt: start + end - 600))
+                    }
+                }
+            }
+            arrive(after: 0, "mail", "730164", "Atelier Vélo", .gmail, domain: "atelier-velo.exemple", expiresAfter: 11)
+            arrive(after: 2, "sms", "482913", "Banque Lumen", .messages, expiresAfter: 9.5)
         case "panne":
             var island = Island()
             island.warn(.gmail, now: now)

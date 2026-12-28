@@ -316,6 +316,20 @@ private extension Island {
         #expect(island.notch == .compact([sample("a")], isCopied: true), "la coche reste")
     }
 
+    /// Sans anneau, un code copié seul ne doit pas en retrouver un quand on le recopie.
+    @Test func codeCopieSeulPuisRecopie() {
+        var island = Island()
+        island.receive(sample("a"), now: t0)
+        #expect(island.copiedAlone.isEmpty, "pas encore copié")
+        island.confirm(id: "a", now: t0)
+        #expect(island.copiedAlone == ["a"])
+        _ = island.copy(id: "a", staysOpen: false, now: t0 + 3)
+        island.advance(to: t0 + 3.5)
+        #expect(island.copiedAlone == ["a"], "le liseré se trace encore")
+        island.advance(to: t0 + 6)
+        #expect(island.copiedAlone.isEmpty && island.isIdle)
+    }
+
     @Test func deuxCodesCopiesSeuls() {
         let a = sample("a", "111111"), b = sample("b", "222222")
         var island = Island()
@@ -364,6 +378,12 @@ private extension Island {
         let prefs = DisplayPreferences()
         #expect(prefs.targets(among: [air, desk], pointer: nil) == ["air", "bureau"])
         #expect(prefs.style(air) == .dark)
+        #expect(prefs.style(desk) == .glass)
+    }
+
+    @Test func encocheToujoursEnNoir() {
+        let prefs = DisplayPreferences(choices: ["air": .init(style: .glass), "bureau": .init(style: .glass)])
+        #expect(prefs.style(air) == .dark, "un ancien choix du verre ne compte plus")
         #expect(prefs.style(desk) == .glass)
     }
 
