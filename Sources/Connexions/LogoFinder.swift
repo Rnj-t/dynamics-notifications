@@ -1,34 +1,84 @@
 import dnssd
 import Foundation
+import ImageIO
 import Noyau
 
-/// Cherche le logo publié par un domaine : le DNS, puis le serveur où la marque l'a mis.
+/// Cherche le logo d'un domaine : celui que la marque publie pour ses mails, sinon l'icône de son site.
 public struct LogoFinder: Sendable {
-    struct Failure: Error {}
+    /// `isLasting` : le serveur a répondu, réessayer tout de suite ne changerait rien.
+    struct Failure: Error { var isLasting = false }
+    /// L'adresse finale, après les redirections, sert à lire les liens de la page.
+    typealias Download = @Sendable (_ url: URL, _ isPage: Bool) async throws -> (data: Data, url: URL)
 
     /// Les logos des mails font 32 Ko au plus, mais certains débordent.
     static let sizeLimit = 512 * 1024
 
     private let records: @Sendable (String) async throws -> [String]
-    private let download: @Sendable (URL) async throws -> Data
+    private let download: Download
+    private let isUsable: @Sendable (Data) -> Bool
 
-    public init() { self.init(records: TextQuery.records, download: Self.download) }
+    public init() { self.init(records: TextQuery.records, download: Self.download, isUsable: Self.isUsable) }
 
-    init(records: @escaping @Sendable (String) async throws -> [String], download: @escaping @Sendable (URL) async throws -> Data) {
+    init(records: @escaping @Sendable (String) async throws -> [String], download: @escaping Download, isUsable: @escaping @Sendable (Data) -> Bool) {
         self.records = records
         self.download = download
+        self.isUsable = isUsable
     }
 
-    /// `nil` si le domaine ne publie pas de logo. Une panne lève une erreur : il faudra réessayer.
-    public func find(_ domain: String) async throws -> Data? {
+    /// `nil` si le domaine n'a pas de logo. Une panne lève une erreur : il faudra réessayer.
+    public func find(_ domain: String) async throws -> Logo? {
         for name in Bimi.names(for: domain) {
             switch Bimi.answer(try await records(name)) {
             case .absent: continue
+            // La marque refuse d'être représentée : ne pas la contourner avec son site.
             case .declined: return nil
-            case .logo(let url): return try await download(url)
+            case .logo(let url): return Logo(data: try await download(url, false).data, origin: .brand)
             }
         }
+        return try await siteIcon(domain).map { Logo(data: $0, origin: .site) }
+    }
+
+    private func siteIcon(_ domain: String) async throws -> Data? {
+        var outage: Error?
+        /// `nil` si le serveur refuse ou n'existe pas. Une panne est retenue, au cas où rien d'autre ne marche.
+        func attempt(_ url: URL, isPage: Bool) async -> (data: Data, url: URL)? {
+            do { return try await download(url, isPage) } catch {
+                if !Self.isLasting(error) { outage = error }
+                return nil
+            }
+        }
+        for address in SiteIcon.pages(for: domain) {
+            // Certains sites refusent leur page aux apps, mais pas leur icône.
+            let page = await attempt(address, isPage: true)
+            for url in SiteIcon.candidates(in: page.map { String(decoding: $0.data, as: UTF8.self) } ?? "", page: page?.url ?? address) {
+                if let icon = await attempt(url, isPage: false)?.data, isUsable(icon) { return icon }
+            }
+        }
+        if let outage { throw outage }
         return nil
+    }
+
+    private static func isLasting(_ error: Error) -> Bool {
+        if let failure = error as? Failure { return failure.isLasting }
+        // Le DNS vient de répondre : ces erreurs-là viennent du site, pas du réseau.
+        return switch (error as? URLError)?.code {
+        case .cannotFindHost, .cannotConnectToHost, .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateNotYetValid,
+             .serverCertificateHasUnknownRoot, .appTransportSecurityRequiresSecureConnection, .httpTooManyRedirects, .badServerResponse, .unsupportedURL: true
+        default: false
+        }
+    }
+
+    /// Une image assez grande, ou un dessin. Un site répond parfois par une page à la place de l'icône.
+    static func isUsable(_ data: Data) -> Bool {
+        if let source = CGImageSourceCreateWithData(data as CFData, nil) {
+            for index in 0..<CGImageSourceGetCount(source) {
+                guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
+                      let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int else { continue }
+                if min(width, height) >= SiteIcon.minimumSide, max(width, height) <= 4096 { return true }
+            }
+        }
+        let start = String(decoding: data.prefix(1024), as: UTF8.self).lowercased()
+        return start.contains("<svg") && !start.contains("<html")
     }
 
     /// Ni cookies, ni cache sur le disque.
@@ -40,15 +90,23 @@ public struct LogoFinder: Sendable {
         return URLSession(configuration: configuration)
     }()
 
-    private static func download(_ url: URL) async throws -> Data {
+    private static func download(_ url: URL, isPage: Bool) async throws -> (data: Data, url: URL) {
         let (bytes, response) = try await session.bytes(from: url)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure() }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else {
+            bytes.task.cancel()
+            throw Failure(isLasting: (400..<500).contains(status) && status != 408 && status != 429)
+        }
         var data = Data()
         for try await byte in bytes {
             data.append(byte)
-            if data.count > sizeLimit { throw Failure() }
+            guard data.count > sizeLimit else { continue }
+            bytes.task.cancel()
+            // Les icônes sont annoncées au début de la page : la suite ne sert pas.
+            if isPage { break }
+            throw Failure(isLasting: true)
         }
-        return data
+        return (data, response.url ?? url)
     }
 }
 

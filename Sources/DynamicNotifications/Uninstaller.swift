@@ -86,6 +86,6 @@ private struct UninstallView: View {
     }
 
     private var removed: [String] {
-        ["L’accès à Gmail, ta clé Google et l’accès à Messages", "Les fichiers temporaires et le journal"] + (keeps ? [] : ["Tes réglages, définitivement"])
+        ["L’accès à Gmail, ta clé Google et l’accès à Messages", "Les logos, les fichiers temporaires et le journal"] + (keeps ? [] : ["Tes réglages, définitivement"])
     }
 }

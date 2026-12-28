@@ -172,6 +172,8 @@ capturer encoche-initiale --encoche --etape initiale
 capturer encoche-reduit-mail --encoche --etape reduit-mail
 capturer verre-initiale --etape initiale --verre
 capturer verre-reduit-mail --etape reduit-mail --verre
+capturer encoche-icones --encoche --etape icones
+capturer verre-icones --etape icones --verre
 capturer encoche-panne --encoche --etape panne
 capturer encoche-verre --encoche --etape sms --verre
 capturer encoche-verre-reduit --encoche --etape reduit --verre

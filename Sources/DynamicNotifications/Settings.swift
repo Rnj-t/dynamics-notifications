@@ -8,11 +8,17 @@ final class Settings: ObservableObject {
 
     private let store: UserDefaults
     var onDisplayChange: (() -> Void)?
+    var onLogosOff: (() -> Void)?
 
     /// Remplace ce que l'utilisateur avait copié : jamais sans qu'il l'ait demandé.
     @Published var copiesAutomatically: Bool { didSet { store.set(copiesAutomatically, forKey: Key.automatic) } }
     /// Chercher un logo contacte le serveur de la marque.
-    @Published var showsLogos: Bool { didSet { store.set(showsLogos, forKey: Key.logos) } }
+    @Published var showsLogos: Bool {
+        didSet {
+            store.set(showsLogos, forKey: Key.logos)
+            if !showsLogos { onLogosOff?() }
+        }
+    }
     @Published var updatesAutomatically: Bool { didSet { store.set(updatesAutomatically, forKey: Key.updates) } }
     @Published var display: DisplayPreferences {
         didSet {
