@@ -54,6 +54,8 @@ enum Demo {
         case "coche": freeze(mail, sms, then: copied(after: 2.1))
         case "reduit-mail": freeze(mail, then: compact)
         case "initiale": freeze(notice("tri", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 250))
+        // L'anneau plein et la pastille Gmail, blancs tous les deux.
+        case "gmail-plein": freeze(notice("cli", "615204", "Clinique Exemple", .gmail, minutes: 15, age: 5))
         case "reduit": freeze(sms, then: compact)
         case "reduit-deux": freeze(mail, sms, then: compact)
         case "reduit-long": freeze(mail, sms, notice("long", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 10), then: compact)

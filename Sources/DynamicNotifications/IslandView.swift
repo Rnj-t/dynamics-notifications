@@ -120,7 +120,7 @@ private struct NotchIsland: View {
             if case .expanded(let notices, _) = phase {
                 ForEach(1..<max(1, notices.count), id: \.self) { index in
                     Capsule().fill(.white.opacity(0.2))
-                        .place(CGRect(x: rect.minX + Metric.margin + 48, y: rowTop(index) - Metric.spacing / 2 - 1, width: rect.width - 2 * Metric.margin - 48, height: 2))
+                        .place(CGRect(x: rect.minX + Metric.margin + textInset, y: rowTop(index) - Metric.spacing / 2 - 1, width: rect.width - 2 * Metric.margin - textInset, height: 2))
                         .transition(.fade(in: 0.2, out: 0.08))
                 }
             }
@@ -149,6 +149,9 @@ private struct NotchIsland: View {
         .environment(\.colorScheme, .dark)
     }
 
+    /// Le texte commence après l'anneau : 48 points, puis un vide.
+    private let textInset: CGFloat = 57
+
     private func rowTop(_ index: Int) -> CGFloat {
         notchHeight + Metric.underNotch + CGFloat(index) * (Metric.row + Metric.spacing)
     }
@@ -163,22 +166,25 @@ private struct NotchIsland: View {
                 Color.clear.contentShape(Rectangle()).onTapGesture { if mark == nil { model.copy(notice.id, staysOpen: false) } }
                     .place(CGRect(x: left, y: top, width: right - left, height: Metric.row))
                     .accessibilityHidden(true)
+                Ring(notice: notice, beats: mark == nil, icon: 36, logos: model.logos, settings: model.settings)
+                    .place(CGRect(x: left, y: top - 2, width: 48, height: 48))
+                    .transition(.fade(in: 0.2, after: 0.1, out: 0.1))
                 Sender(notice: notice)
-                    .place(CGRect(x: left + 48, y: top, width: right - left - 48 - 90, height: 16), .leading)
+                    .place(CGRect(x: left + textInset, y: top, width: right - left - textInset - 90, height: 16), .leading)
                     .transition(.fade(in: 0.2, out: 0.08))
                 CopyButton(notice: notice, isLatest: row == 0, isConfirmed: mark?.isConfirmed == true, height: 32, style: .dark) { model.copy(notice.id, staysOpen: false) }
                     .place(CGRect(x: right - 110, y: top + 6, width: 110, height: 32), .trailing)
                     .transition(.fade(in: 0.2, out: 0.12))
             }
             let icon: CGFloat = row == nil ? 20 : 36
-            SenderIcon(notice: notice, size: icon, hasBadge: row != nil, logos: model.logos, settings: model.settings)
-                .place(CGRect(x: left, y: row == nil ? (rect.height - icon) / 2 : top + 4, width: icon, height: icon))
+            SenderIcon(notice: notice, size: icon, messagesRadius: row == nil ? 5 : 18, hasBadge: row != nil, logos: model.logos, settings: model.settings)
+                .place(CGRect(x: row == nil ? left : left + 6, y: row == nil ? (rect.height - icon) / 2 : top + 4, width: icon, height: icon))
             if place != .checked {
-                let width: CGFloat = row == nil ? 110 : right - left - 48 - 90
+                let width: CGFloat = row == nil ? 110 : right - left - textInset - 90
                 let isTrailing = place == .compact
                 Text(notice.code.display).codeFont(size: row == nil ? 14 : 26, weight: row == nil ? .semibold : .bold).foregroundStyle(.white)
                     .accessibilityLabel(notice.code.spelled)
-                    .place(CGRect(x: isTrailing ? right - width : left + (row == nil ? 28 : 48), y: row == nil ? 0 : top + 16, width: width, height: row == nil ? rect.height : 28),
+                    .place(CGRect(x: isTrailing ? right - width : left + (row == nil ? 28 : textInset), y: row == nil ? 0 : top + 16, width: width, height: row == nil ? rect.height : 28),
                            isTrailing ? .trailing : .leading)
                     .transition(.fade(in: 0.2, out: 0.06))
             }
@@ -273,7 +279,9 @@ private struct Drop: View {
         ZStack(alignment: .topLeading) {
             if !isSmall {
                 Color.clear.contentShape(Drop.shape).onTapGesture { if mark == nil { copy() } }.accessibilityHidden(true)
-                Ring(notice: notice, beats: mark == nil).place(CGRect(x: 9, y: 9, width: 42, height: 42)).transition(.fade(in: 0.2, after: 0.1, out: 0.1))
+                Ring(notice: notice, beats: mark == nil, icon: icon, logos: model.logos, settings: model.settings)
+                    .place(CGRect(x: 9, y: 9, width: 42, height: 42))
+                    .transition(.fade(in: 0.2, after: 0.1, out: 0.1))
                 Sender(notice: notice).place(CGRect(x: 60, y: 9, width: 148, height: 16), .leading).transition(.fade(in: 0.2, out: 0.08))
                 CopyButton(notice: notice, isLatest: isLatest, isConfirmed: mark?.isConfirmed == true, height: 28, style: style, action: copy)
                     .place(CGRect(x: size.width - 16 - 100, y: 16, width: 100, height: 28), .trailing)
@@ -328,7 +336,13 @@ private struct DropSurface: ViewModifier {
 private struct Ring: View {
     let notice: CodeNotice
     let beats: Bool
+    /// Le côté du logo entouré.
+    let icon: CGFloat
+    @ObservedObject var logos: LogoStore
+    @ObservedObject var settings: Settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var hasBadge: Bool { notice.source == .gmail && logos.logo(for: notice, settings: settings) == nil }
 
     private struct Beat {
         var scale = 1.0
@@ -375,6 +389,7 @@ private struct Ring: View {
             }
             .padding(1.5)
         }
+        .mask { BadgeGap(icon: hasBadge ? icon : nil).fill(style: FillStyle(eoFill: true)) }
         .accessibilityHidden(true)
     }
 

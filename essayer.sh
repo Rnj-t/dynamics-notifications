@@ -169,6 +169,11 @@ capturer encoche-trois --encoche --etape trois
 capturer encoche-sans-duree --encoche --etape sans-duree
 for etape in reduit reduit-deux reduit-long reduit-sans-duree reduit-copie copie retour coche; do capturer encoche-$etape --encoche --etape $etape; done
 capturer encoche-initiale --encoche --etape initiale
+capturer encoche-gmail-plein --encoche --etape gmail-plein
+capturer verre-gmail-plein --etape gmail-plein --verre
+capturer verre-gmail-plein-sombre --etape gmail-plein --verre --sombre
+capturer noir-gmail-plein --etape gmail-plein --noir
+capturer verre-initiale-sombre --etape initiale --verre --sombre
 capturer encoche-reduit-mail --encoche --etape reduit-mail
 capturer verre-initiale --etape initiale --verre
 capturer verre-reduit-mail --etape reduit-mail --verre
