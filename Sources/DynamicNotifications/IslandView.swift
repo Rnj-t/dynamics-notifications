@@ -548,12 +548,15 @@ private struct CopyButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            if isConfirmed { CopiedLabel().transition(.opacity) } else { Text("Copier").transition(.opacity) }
+        // La ZStack isole le fondu du libellé : sinon, il remplace l'arrivée et le départ choisis pour le bouton entier.
+        ZStack {
+            Button(action: action) {
+                if isConfirmed { CopiedLabel().transition(.opacity) } else { Text("Copier").transition(.opacity) }
+            }
+            .buttonStyle(IslandButton(kind: isConfirmed ? .done : isLatest ? .main : .secondary, height: height, style: style))
+            .allowsHitTesting(!isConfirmed)
+            .accessibilityLabel(isConfirmed ? "Code copié" : "Copier le code de \(notice.sender)")
         }
-        .buttonStyle(IslandButton(kind: isConfirmed ? .done : isLatest ? .main : .secondary, height: height, style: style))
-        .allowsHitTesting(!isConfirmed)
-        .accessibilityLabel(isConfirmed ? "Code copié" : "Copier le code de \(notice.sender)")
     }
 }
 
