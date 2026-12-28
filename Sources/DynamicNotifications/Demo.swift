@@ -43,7 +43,7 @@ enum Demo {
         switch Arguments.value("--etape") {
         case "mail": freeze(mail)
         case "deux": freeze(mail, sms)
-        case "trois": freeze(notice("tri", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 200), mail, sms)
+        case "trois": freeze(notice("tri", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 250), mail, sms)
         case "sans-duree": freeze(notice("sms", "482913", "Banque Lumen", .messages, minutes: nil, age: 10))
         case "auto": freeze(sms) {
             $0.confirm(id: "sms", now: now - 10)
@@ -53,7 +53,7 @@ enum Demo {
         case "retour": freeze(mail, sms, then: copied(after: 1.4))
         case "coche": freeze(mail, sms, then: copied(after: 2.1))
         case "reduit-mail": freeze(mail, then: compact)
-        case "initiale": freeze(notice("tri", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 200))
+        case "initiale": freeze(notice("tri", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 250))
         case "reduit": freeze(sms, then: compact)
         case "reduit-deux": freeze(mail, sms, then: compact)
         case "reduit-long": freeze(mail, sms, notice("long", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 10), then: compact)

@@ -80,7 +80,14 @@ import Testing
         #expect(notice.countdown(at: t0 + 601) == "00:00")
         #expect(notice.minutesLeft(at: t0 + 19) == 10)
         #expect(notice.remainingShare(at: t0 + 300) == 0.5)
-        #expect([0, 300, 480].map { notice.pulsePeriod(at: t0 + $0) } == [3, 1.8, 1])
+        #expect([0, 299, 300, 479, 480].map { notice.pulsePeriod(at: t0 + $0) } == [3, 3, 1.8, 1.8, 1])
+        #expect([0, 479, 480, 600].map { notice.isAlmostOver(at: t0 + $0) } == [false, false, true, true])
+        // Les mêmes parts pour un code plus court ou plus long.
+        let short = sample("c", minutes: 5), long = sample("d", minutes: 30)
+        #expect([149, 150, 239, 240].map { short.pulsePeriod(at: t0 + $0) } == [3, 1.8, 1.8, 1])
+        #expect([239, 240].map { short.isAlmostOver(at: t0 + $0) } == [false, true])
+        #expect([899, 900, 1439, 1440].map { long.pulsePeriod(at: t0 + $0) } == [3, 1.8, 1.8, 1])
+        #expect([1439, 1440].map { long.isAlmostOver(at: t0 + $0) } == [false, true])
         #expect(notice.hasKnownExpiry && !sample("b").hasKnownExpiry)
     }
 

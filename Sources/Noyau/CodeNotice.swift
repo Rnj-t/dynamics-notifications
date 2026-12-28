@@ -51,13 +51,13 @@ public struct CodeNotice: Equatable, Identifiable, Sendable {
         return "\(two(seconds / 60)):\(two(seconds % 60))"
     }
 
-    /// Le temps entre deux battements de l'anneau : de plus en plus court.
+    /// Les derniers 20 % du temps annoncé : une part, pas des minutes, pour convenir aux codes courts comme aux longs.
+    public func isAlmostOver(at date: Date) -> Bool { remainingShare(at: date) <= 0.2 }
+
+    /// Le temps entre deux battements de l'anneau : de plus en plus court, à la moitié puis à la fin du temps annoncé.
     public func pulsePeriod(at date: Date) -> TimeInterval {
-        switch expiresAt.timeIntervalSince(date) {
-        case ...120: 1
-        case ...300: 1.8
-        default: 3
-        }
+        if isAlmostOver(at: date) { return 1 }
+        return remainingShare(at: date) <= 0.5 ? 1.8 : 3
     }
 }
 
