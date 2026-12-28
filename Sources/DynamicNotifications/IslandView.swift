@@ -324,7 +324,7 @@ private struct DropSurface: ViewModifier {
     }
 }
 
-/// Le temps qui reste : l'anneau se vide, et bat de plus en plus vite.
+/// Le temps qui reste : l'anneau se vide, et bat de plus en plus vite. Sans durée annoncée, pas d'anneau.
 private struct Ring: View {
     let notice: CodeNotice
     let beats: Bool
@@ -338,11 +338,11 @@ private struct Ring: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let share = notice.hasKnownExpiry ? notice.remainingShare(at: context.date) : 0
+            let share = notice.remainingShare(at: context.date)
             let period = notice.pulsePeriod(at: context.date), tint = notice.isAlmostOver(at: context.date) ? Palette.ringEnd : Palette.ring
             ZStack {
-                Circle().stroke(.primary.opacity(0.18), lineWidth: 3)
                 if notice.hasKnownExpiry {
+                    Circle().stroke(.primary.opacity(0.18), lineWidth: 3)
                     if beats, !reduceMotion {
                         // Une autre identité quand le rythme change : l'animation repart avec la bonne durée.
                         arc(share, 3, tint).keyframeAnimator(initialValue: Beat(), repeating: true) { view, beat in
