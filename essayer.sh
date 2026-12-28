@@ -146,7 +146,7 @@ for forme in encoche noir verre; do
   echo "— Arrivée, réduction et départ : $forme"
   "$travail/survoler" 20 500
   open -n "$app" --args --demo --$forme --etape parcours --fond "$PWD/Outils/fond.svg"
-  filmer parcours-$forme 15
+  filmer parcours-$forme 18
   finir
   screencapture -x -R "$((milieu - 300)),0,600,200" "dist/parcours-$forme-fin.png"
   echo "Processeur de l'app, sans code affiché : $(ps -axo %cpu=,comm= | grep DynamicNotifications)"
