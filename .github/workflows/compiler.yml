@@ -27,7 +27,7 @@ jobs:
     needs: noyau
     if: github.ref == 'refs/heads/main'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       NUMERO: ${{ github.run_number }}
     steps:
@@ -39,6 +39,8 @@ jobs:
       - run: ./construire.sh
       - run: Outils/image-disque.sh
       - run: Outils/essayer-image-disque.sh
+      - run: Outils/essayer-mise-a-jour.sh
+      - run: Outils/essayer-desinstallation.sh
       - run: ./essayer.sh
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -80,7 +82,7 @@ jobs:
         env:
           CERTIFICAT: ${{ secrets.CERTIFICAT }}
       # La même app que celle des essais : seule la signature change.
-      - name: Signer l'app et préparer l'image disque
+      - name: Signer l'app, préparer l'image disque et le fichier des mises à jour
         if: steps.signature.outputs.publiable == 'oui'
         run: |
           app="dist/Dynamic Notifications.app"
@@ -89,6 +91,8 @@ jobs:
           codesign --verify --strict "$app"
           [ "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$NUMERO" ]
           Outils/image-disque.sh
+          # Pour les mises à jour automatiques : pas de fenêtre à ouvrir.
+          ditto -c -k --keepParent "$app" dist/Dynamic-Notifications.zip
       - name: Publier l'app
         if: steps.signature.outputs.publiable == 'oui'
         env:
@@ -105,13 +109,13 @@ jobs:
           cat > dist/note.md <<FIN
           - $nouveaute.
 
-          Pour installer : télécharge \`Dynamic-Notifications.dmg\` ci-dessous, puis suis les étapes de la [présentation]($page#installer).
+          Pour installer : télécharge \`Dynamic-Notifications.dmg\` ci-dessous (le \`.zip\` sert aux mises à jour automatiques), puis suis les étapes de la [présentation]($page#installer).
 
           [Détail du changement]($page/commit/$GITHUB_SHA)
           FIN
           # L'envoi du fichier échoue parfois chez GitHub. « gh » retire alors la version incomplète : recommencer.
           for essai in 1 2 3; do
-            gh release create "v$version-$NUMERO" dist/Dynamic-Notifications.dmg --target "$GITHUB_SHA" --title "$version ($NUMERO)" --notes-file dist/note.md --latest && exit 0
+            gh release create "v$version-$NUMERO" dist/Dynamic-Notifications.dmg dist/Dynamic-Notifications.zip --target "$GITHUB_SHA" --title "$version ($NUMERO)" --notes-file dist/note.md --latest && exit 0
             sleep $((essai * 10))
           done
           exit 1

@@ -53,6 +53,9 @@ final class ConnectionModel: ObservableObject {
         return true
     }
 
+    /// Après une désinstallation qui garde les réglages, l'app réinstallée doit de nouveau proposer de connecter les sources.
+    func forget() { for key in [Self.pending, Self.seen] { store.removeObject(forKey: key) } }
+
     func go(_ step: Step) { self.step = step }
 
     // MARK: Gmail

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Connexions
 import Noyau
 
@@ -9,9 +10,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var model = IslandModel(settings: settings)
     private lazy var panels = IslandPanels(model: model, settings: settings)
     private lazy var sources = Sources(onArrival: { [weak self] in _ = self?.model.receive($0) }, onFailure: { [weak self] in self?.model.warn($0) })
-    private lazy var settingsWindow = SettingsWindow(settings: settings) { [weak self] in self?.tryCode() }
+    private lazy var settingsWindow = SettingsWindow(settings: settings, actions: .init(
+        tryCode: { [weak self] in self?.tryCode() }, update: { [weak self] in self?.updater.checkNow() }, uninstall: { [weak self] in self?.uninstaller.ask() }))
     private lazy var connection = ConnectionModel(sources: sources, store: store)
     private lazy var connectionWindow = ConnectionWindow(model: connection)
+    private lazy var updater = Updater(settings: settings)
+    private lazy var updateWindow = UpdateWindow(updater: updater, settings: settings)
+    private lazy var uninstaller = Uninstaller(sources: sources, connection: connection)
+    private var phase: AnyCancellable?
     private var item: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -21,6 +27,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         installMenus()
         _ = panels
         if Demo.isOn {
+            if let state = Demo.update {
+                updater.show(state, news: Demo.news)
+                updateWindow.show()
+            }
+            if Arguments.value("--etape") == "desinstaller" { uninstaller.ask() }
             return Demo.start(model: model, settings: settings, showSettings: settingsWindow.show) { [self] in
                 if [.gmailDone, .messagesDone].contains($0) { sources.showExample() }
                 if $0 == .gmailReady { connection.read(Demo.keyFile()) } else { connection.go($0) }
@@ -31,6 +42,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let database = Arguments.value("--base").map { URL(filePath: $0) }
         sources.start(database: database)
         if connection.resume(isTrial: database != nil) { connectionWindow.show() }
+        phase = model.$phase.sink { [weak self] in self?.updater.showsCode = $0 != .idle }
+        updater.openWindow = { [weak self] in self?.updateWindow.show() }
+        updater.start()
     }
 
     /// Rouvrir l'app depuis le Finder montre les réglages : c'est la seule façon d'y revenir si l'icône de la barre des menus est cachée.
@@ -80,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         action("Recevoir un code d’essai", #selector(tryCode))
         action("Réglages…", #selector(showSettings), ",")
+        action(updater.readyVersion.map { "Installer la version \($0)…" } ?? "Rechercher une mise à jour…", #selector(checkUpdate))
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quitter", action: #selector(NSApplication.terminate), keyEquivalent: "q")
     }
@@ -102,6 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    @objc private func checkUpdate() { updater.checkNow() }
     @objc private func showSettings() { settingsWindow.show() }
     private func repair(_ source: NoticeSource) { if source == .gmail { reconnectGmail() } else { connectMessages() } }
 

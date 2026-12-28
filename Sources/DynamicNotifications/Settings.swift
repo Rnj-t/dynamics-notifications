@@ -4,7 +4,7 @@ import Noyau
 /// Les réglages, gardés par macOS avec ceux des autres apps.
 @MainActor
 final class Settings: ObservableObject {
-    private enum Key { static let automatic = "copieAuto", follows = "suitLePointeur", screens = "ecrans", logos = "logos" }
+    private enum Key { static let automatic = "copieAuto", follows = "suitLePointeur", screens = "ecrans", logos = "logos", updates = "majAuto" }
 
     private let store: UserDefaults
     var onDisplayChange: (() -> Void)?
@@ -13,6 +13,7 @@ final class Settings: ObservableObject {
     @Published var copiesAutomatically: Bool { didSet { store.set(copiesAutomatically, forKey: Key.automatic) } }
     /// Chercher un logo contacte le serveur de la marque.
     @Published var showsLogos: Bool { didSet { store.set(showsLogos, forKey: Key.logos) } }
+    @Published var updatesAutomatically: Bool { didSet { store.set(updatesAutomatically, forKey: Key.updates) } }
     @Published var display: DisplayPreferences {
         didSet {
             guard display != oldValue else { return }
@@ -26,6 +27,7 @@ final class Settings: ObservableObject {
         self.store = store
         copiesAutomatically = store.bool(forKey: Key.automatic)
         showsLogos = store.object(forKey: Key.logos) == nil || store.bool(forKey: Key.logos)
+        updatesAutomatically = store.object(forKey: Key.updates) == nil || store.bool(forKey: Key.updates)
         var choices: [String: DisplayPreferences.Choice] = [:]
         if let data = store.data(forKey: Key.screens) {
             if let read = try? JSONDecoder().decode([String: DisplayPreferences.Choice].self, from: data) {

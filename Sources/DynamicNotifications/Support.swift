@@ -11,6 +11,43 @@ enum Arguments {
     }
 }
 
+/// Les mises à jour et la désinstallation seulement : jamais de code, de message ni d'expéditeur.
+enum Log {
+    private static let url = URL.libraryDirectory.appending(path: "Logs/Dynamic Notifications.log")
+
+    static func write(_ line: String) {
+        let data = Data("\(Date().formatted(.iso8601)) \(line)\n".utf8)
+        guard let handle = try? FileHandle(forWritingTo: url) else {
+            try? data.write(to: url)
+            return
+        }
+        defer { try? handle.close() }
+        _ = try? handle.seekToEnd()
+        try? handle.write(contentsOf: data)
+    }
+}
+
+/// Un script de l'app qui prend le relais une fois l'app fermée.
+enum Script {
+    /// Le script reçoit le numéro de processus de l'app, son chemin, puis `arguments`.
+    static func run(_ name: String, _ arguments: [String]) throws {
+        guard let script = Bundle.main.url(forResource: name, withExtension: "sh") else { throw CocoaError(.fileNoSuchFile) }
+        // Lu dans l'app signée et transmis à bash : aucune copie sur le disque, et l'app peut être déplacée entre-temps.
+        let content = try String(contentsOf: script, encoding: .utf8)
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/bash")
+        process.arguments = ["-c", content, name + ".sh", String(getpid()), Bundle.main.bundlePath] + arguments
+        // Des variables d'environnement peuvent changer ce que bash exécute : ne transmettre que le nécessaire.
+        let kept = ["USER", "LOGNAME", "TMPDIR", "__CF_USER_TEXT_ENCODING"]
+        process.environment = ProcessInfo.processInfo.environment.filter { kept.contains($0.key) }
+            .merging(["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]) { $1 }
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+    }
+}
+
 @MainActor
 enum Clipboard {
     /// Marqué confidentiel : les gestionnaires de presse-papiers qui respectent cette marque ne l'enregistrent pas.
