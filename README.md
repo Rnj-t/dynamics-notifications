@@ -68,6 +68,8 @@ Ces règles guident le développement :
 
 Pourquoi ne pas utiliser les Live Activities de macOS 27.3 ? Sur un Mac sans Dynamic Island, macOS les montre dans la barre des menus, pas dans l'encoche. Et une app doit être au premier plan pour en démarrer une, alors qu'un code arrive pendant qu'on utilise une autre app.
 
+**Fusionner.** `main` n'accepte qu'une pull request à jour, dont l'essai « pret » a réussi : il résume tous les autres. Il se lance sur les branches `claude/…`.
+
 **Signature.** Toutes les versions sont signées par le même certificat, gardé dans le secret `CERTIFICAT` de l'environnement GitHub « publication », réservé à `main`. Sans lui, macOS redemanderait les autorisations à chaque version, et rien n'est publié. Pour publier sa propre version : lancer une fois `Outils/creer-certificat.sh`, puis coller le résultat dans ce secret.
 
 ## Licence
