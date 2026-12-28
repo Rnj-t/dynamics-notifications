@@ -3,13 +3,28 @@ name: Prototype
 on:
   push:
     branches: ["claude/**"]
-    paths-ignore: ["**.md"]
 permissions:
   contents: read
 concurrency:
   group: prototype-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # Un changement de texte seul n'a pas besoin des Mac. « pret » doit quand même donner son verdict.
+  tri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.tri.outputs.app }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: tri
+        run: |
+          fichiers=$(git diff --name-only origin/main...HEAD)
+          if grep -qv '\.md$' <<< "$fichiers" && [ -n "$fichiers" ]; then app=oui; else app=non; fi
+          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
   noyau:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -19,6 +34,8 @@ jobs:
           persist-credentials: false
       - run: swift test
   app:
+    needs: tri
+    if: needs.tri.outputs.app == 'oui'
     runs-on: xcode-27
     timeout-minutes: 20
     env:
@@ -46,6 +63,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   encoche:
+    needs: tri
+    if: needs.tri.outputs.app == 'oui'
     runs-on: xcode-27
     timeout-minutes: 20
     env:
@@ -66,6 +85,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   installation:
+    needs: tri
+    if: needs.tri.outputs.app == 'oui'
     runs-on: xcode-27
     timeout-minutes: 20
     env:
@@ -87,6 +108,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   mise-a-jour:
+    needs: tri
+    if: needs.tri.outputs.app == 'oui'
     runs-on: xcode-27
     timeout-minutes: 20
     env:
@@ -106,3 +129,19 @@ jobs:
           path: dist/*.png
           if-no-files-found: ignore
           retention-days: 7
+  # Le seul essai exigé avant de fusionner dans main : il résume tous les autres.
+  pret:
+    needs: [tri, noyau, app, encoche, installation, mise-a-jour]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTATS: ${{ join(needs.*.result, ' ') }}
+          APP: ${{ needs.tri.outputs.app }}
+        run: |
+          echo "$RESULTATS (app : $APP)"
+          for resultat in $RESULTATS; do
+            # Un essai sauté n'est permis que pour un changement de texte seul.
+            case "$resultat" in success) ;; skipped) [ "$APP" = non ] ;; *) exit 1 ;; esac
+          done
