@@ -8,6 +8,8 @@ import SwiftUI
 enum Demo {
     static let isOn = Arguments.contains("--demo")
     static let hasNotch = isOn && Arguments.contains("--encoche")
+    /// `--reflet` : le bord du verre dessiné par l'app, à comparer avec celui de macOS.
+    static let hasDrawnEdge = isOn && Arguments.contains("--reflet")
     private static var windows: [NSWindow] = []
 
     static var store: UserDefaults {

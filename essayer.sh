@@ -210,6 +210,9 @@ capturer verre-sans-duree --etape sans-duree --verre
 capturer verre-panne --etape panne --verre
 for etape in reduit reduit-deux reduit-long reduit-sans-duree reduit-copie; do capturer verre-$etape --etape $etape --verre; done
 capturer verre-reduit-deux-sombre --etape reduit-deux --verre --sombre
+# Le bord dessiné par l'app, à comparer avec celui de macOS.
+for etape in initiale reduit-mail copie; do capturer reflet-$etape --etape $etape --verre --reflet; done
+for etape in sms reduit-deux; do capturer reflet-$etape-sombre --etape $etape --verre --sombre --reflet; done
 for etape in sms trois copie reduit-deux; do capturer noir-$etape --etape $etape --noir; done
 for mode in clair sombre; do
   open -n "$app" --args --demo --encoche --etape reglages --fond "$PWD/Outils/fond.svg" $([ $mode = sombre ] && echo --sombre)
