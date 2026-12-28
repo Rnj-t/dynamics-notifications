@@ -331,6 +331,37 @@ private extension Island {
         #expect(mark == .init(id: "b", isConfirmed: true), "le dernier reçu")
     }
 
+    @Test func codeCopieSeulPartApresTrenteSecondes() {
+        var island = Island()
+        island.receive(sample("b", "222222"), now: t0)
+        island.receive(sample("a", "111111", at: 1), now: t0 + 1)
+        island.confirm(id: "a", now: t0 + 1)
+        island.advance(to: t0 + 8)
+        #expect(island.nextChange == t0 + 31)
+        island.advance(to: t0 + 30.9)
+        #expect(island.notices.map(\.id) == ["a", "b"])
+        island.advance(to: t0 + 31)
+        #expect(island.notch == .compact([sample("b", "222222")], isCopied: false), "un code pas encore copié reste")
+        let again = island.receive(sample("a", "111111", at: 1), now: t0 + 32)
+        #expect(!again, "il ne revient pas")
+    }
+
+    @Test func codeCopieSeulResteSousLePointeur() {
+        var island = Island()
+        island.receive(sample("a"), now: t0)
+        island.confirm(id: "a", now: t0)
+        island.advance(to: t0 + 7)
+        island.hover(true, now: t0 + 29)
+        island.advance(to: t0 + 45)
+        #expect(island.notch == .expanded([sample("a")], mark: nil))
+        island.hover(false, now: t0 + 46)
+        #expect(island.notch == .expanded([sample("a")], mark: nil), "le pointeur dépasse souvent sans le vouloir")
+        #expect(island.nextChange == t0 + 46 + Island.leaveDuration)
+        island.advance(to: t0 + 47)
+        #expect(island.isIdle)
+        #expect(island.nextChange == nil)
+    }
+
     @Test func sourceCoupee() {
         var island = Island()
         island.warn(.gmail, now: t0)
