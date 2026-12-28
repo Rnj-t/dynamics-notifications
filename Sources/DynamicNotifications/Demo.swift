@@ -68,6 +68,7 @@ enum Demo {
             model.receive(sms)
         // Tout le parcours, sans clic, pour le filmer : un code, un deuxième, la réduction, puis l'un et l'autre expirent.
         case "parcours":
+            showPulse()
             let start = Date() + 3
             func arrive(after delay: TimeInterval, _ id: String, _ code: String, _ sender: String, _ source: NoticeSource, domain: String? = nil, expiresAfter end: TimeInterval) {
                 Timer.scheduledTimer(withTimeInterval: 3 + delay, repeats: false) { _ in
@@ -127,6 +128,16 @@ enum Demo {
         // L'encoche réelle cache tout ce qui passe dessous.
         show(CGRect(x: screen.frame.midX - 90, y: screen.frame.maxY - 32, width: 180, height: 32), level: NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)) {
             UnevenRoundedRectangle(bottomLeadingRadius: 12, bottomTrailingRadius: 12, style: .continuous).fill(.black)
+        }
+    }
+
+    /// Un point qui bouge sans arrêt, en bas à droite du film : macOS ne finit pas d'enregistrer un écran immobile.
+    private static func showPulse() {
+        guard let screen = NSScreen.main else { return }
+        show(CGRect(x: screen.frame.midX + 284, y: screen.frame.maxY - 296, width: 12, height: 12), level: .floating) {
+            TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+                Circle().fill(.white).opacity(0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 6))
+            }
         }
     }
 
