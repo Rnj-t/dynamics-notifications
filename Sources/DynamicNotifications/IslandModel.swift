@@ -16,7 +16,10 @@ final class IslandModel: ObservableObject {
     let logos = LogoStore()
     private var timer: Timer?
 
-    init(settings: Settings) { self.settings = settings }
+    init(settings: Settings) {
+        self.settings = settings
+        settings.onLogosOff = { [logos] in logos.forget() }
+    }
 
     /// Faux si le code était déjà vu ou périmé.
     @discardableResult

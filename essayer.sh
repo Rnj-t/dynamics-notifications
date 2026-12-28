@@ -195,6 +195,8 @@ capturer verre-initiale-sombre --etape initiale --verre --sombre
 capturer encoche-reduit-mail --encoche --etape reduit-mail
 capturer verre-initiale --etape initiale --verre
 capturer verre-reduit-mail --etape reduit-mail --verre
+capturer encoche-icones --encoche --etape icones
+capturer verre-icones --etape icones --verre
 capturer encoche-panne --encoche --etape panne
 # Un ancien choix du verre : l'encoche reste en noir.
 capturer encoche-verre --encoche --etape sms --verre

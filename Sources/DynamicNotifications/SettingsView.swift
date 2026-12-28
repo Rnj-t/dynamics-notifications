@@ -38,7 +38,7 @@ struct SettingsView: View {
             Section("Expéditeur") {
                 Toggle(isOn: $settings.showsLogos) {
                     Text("Afficher le logo des expéditeurs de mails")
-                    Text("Le serveur de la marque voit ton adresse IP. Sinon, l’app montre une initiale.")
+                    Text("Le serveur de la marque voit ton adresse IP. Les logos sont gardés sur ce Mac. Désactiver les efface.")
                 }
             }
             Section {

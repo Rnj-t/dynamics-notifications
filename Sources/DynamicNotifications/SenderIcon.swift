@@ -3,29 +3,83 @@ import Connexions
 import Noyau
 import SwiftUI
 
-/// Les logos des expéditeurs. En mémoire seulement : le disque ne garde pas la liste de qui écrit.
+/// Les logos des expéditeurs. Cherchés à l'arrivée d'un code seulement, puis gardés sur le disque pour les suivants.
 @MainActor
 final class LogoStore: ObservableObject {
     @Published private(set) var images: [String: NSImage] = [:]
-    /// Déjà cherchés, avec ou sans résultat.
-    private var known: Set<String> = []
+    /// Déjà lus ou cherchés, avec ou sans résultat.
+    private var records: [String: LogoRecord] = [:]
+    private var searches: [String: Task<Void, Never>] = [:]
     private let finder = LogoFinder()
+    /// macOS exclut ce dossier des sauvegardes, et la désinstallation le supprime. Rien pour la démonstration.
+    private let shelf = Demo.isOn ? nil : LogoShelf(folder: .cachesDirectory.appending(path: "app.dynamicnotifications/logos"))
 
+    /// Un logo connu est prêt au retour. Sinon, la recherche continue en arrière-plan.
     func load(_ domain: String) {
-        guard known.insert(domain).inserted else { return }
-        Task {
+        if records[domain] == nil, let record = shelf?.read(domain) { keep(record, for: domain) }
+        guard records[domain]?.isStale(at: Date()) ?? true, searches[domain] == nil else { return }
+        searches[domain] = Task {
             do {
-                if let data = try await finder.find(domain) { show(data, for: domain) }
+                let record = LogoRecord(logo: try await finder.find(domain), checkedAt: Date())
+                // Désactivés entre-temps : ne rien garder.
+                guard !Task.isCancelled else { return }
+                keep(record, for: domain)
+                try? shelf?.write(record, for: domain)
             } catch {
-                // Une panne de réseau : le prochain code réessaiera.
-                known.remove(domain)
+                // Une panne de réseau : l'ancien logo reste, et le prochain code réessaiera.
+                guard !Task.isCancelled else { return }
             }
+            searches[domain] = nil
         }
     }
 
-    func show(_ data: Data, for domain: String) {
-        guard let image = NSImage(data: data), image.isValid, image.size.width > 0, image.size.height > 0 else { return }
-        images[domain] = image
+    func show(_ data: Data, origin: Logo.Origin = .brand, for domain: String) {
+        keep(LogoRecord(logo: Logo(data: data, origin: origin), checkedAt: Date()), for: domain)
+    }
+
+    /// Efface tout, du disque aussi.
+    func forget() {
+        searches.values.forEach { $0.cancel() }
+        (searches, records, images) = ([:], [:], [:])
+        try? shelf?.erase()
+    }
+
+    private func keep(_ record: LogoRecord, for domain: String) {
+        records[domain] = record
+        images[domain] = record.logo.flatMap(Self.image)
+    }
+
+    private static func image(_ logo: Logo) -> NSImage? {
+        guard let image = NSImage(data: logo.data), image.isValid, image.size.width > 0, image.size.height > 0 else { return nil }
+        // Un logo de mail est fait pour un rond. L'icône d'un site, pas toujours.
+        return logo.origin == .brand ? image : fitted(image)
+    }
+
+    /// L'icône sur un carré blanc, avec une marge si le rond devait la couper.
+    private static func fitted(_ image: NSImage) -> NSImage? {
+        let side = 96
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                            colorSpaceName: .deviceRGB, bytesPerRow: side * 4, bitsPerPixel: 32),
+              let context = NSGraphicsContext(bitmapImageRep: bitmap), let bytes = bitmap.bitmapData else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        image.draw(in: place(image.size, side: CGFloat(side)))
+        context.flushGraphics()
+        NSGraphicsContext.restoreGraphicsState()
+        guard let scale = SiteIcon.scale(pixels: Array(UnsafeBufferPointer(start: bytes, count: side * side * 4)), side: side) else { return nil }
+        return NSImage(size: NSSize(width: side, height: side), flipped: false) { square in
+            NSColor.white.setFill()
+            square.fill()
+            NSGraphicsContext.current?.imageInterpolation = .high
+            image.draw(in: place(image.size, side: square.width, scale: scale))
+            return true
+        }
+    }
+
+    /// Entière et centrée.
+    private nonisolated static func place(_ size: NSSize, side: CGFloat, scale: CGFloat = 1) -> NSRect {
+        let ratio = side * scale / max(size.width, size.height), width = size.width * ratio, height = size.height * ratio
+        return NSRect(x: (side - width) / 2, y: (side - height) / 2, width: width, height: height)
     }
 
     func logo(for notice: CodeNotice, settings: Settings) -> NSImage? {

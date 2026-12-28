@@ -8,6 +8,7 @@ app="/Applications/$nom.app"
 support="$HOME/Library/Application Support"
 journal="$HOME/Library/Logs/$nom.log"
 corbeille="$HOME/.Trash"
+logos="$HOME/Library/Caches/app.dynamicnotifications/logos"
 certificat="$support/$nom-signature/original"
 voisin="$support/Presse-papiers/historique"
 service=app.dynamicnotifications.gmail
@@ -28,7 +29,8 @@ installer() {
   security add-generic-password -s $service -a gmail -w essai
   security add-generic-password -s $service -a cle -w essai
   mkdir -p "$support/$nom-mises-a-jour" "$(dirname "$certificat")" "$(dirname "$voisin")"
-  touch "$journal"
+  mkdir -p "$logos"
+  touch "$journal" "$logos/exemple.fr.json"
   echo essai > "$certificat"
   echo essai > "$voisin"
   # Une base absente : l'app ne lit ni Messages, ni le trousseau au lancement.
@@ -45,6 +47,7 @@ verifier() {
   attendre 30 "l'app n'est pas retirée" absente
   compgen -G "$corbeille/$nom*" >/dev/null
   [ ! -e "$support/$nom-mises-a-jour" ]
+  [ ! -e "$logos" ]
   for compte in gmail cle; do
     if security find-generic-password -s $service -a $compte >/dev/null 2>&1; then echo "Il reste un secret : $compte" >&2; exit 1; fi
   done

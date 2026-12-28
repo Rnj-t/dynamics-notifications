@@ -24,6 +24,8 @@ enum Demo {
             if Arguments.contains("--noir") { settings.display.choices[screen.info.id] = .init(style: .dark) }
         }
         model.logos.show(Data(logo.utf8), for: "atelier-velo.exemple")
+        model.logos.show(Data(wideIcon.utf8), origin: .site, for: "marche-azur.exemple")
+        model.logos.show(Data(fullIcon.utf8), origin: .site, for: "lumio.exemple")
         let now = Date()
         let sms = notice("sms", "482913", "Banque Lumen", .messages, minutes: 10, age: 10), mail = notice("mail", "730164", "Atelier Vélo", .gmail, domain: "atelier-velo.exemple", minutes: 10, age: 370)
         /// Les codes arrivent, puis `then` amène au moment voulu.
@@ -43,6 +45,7 @@ enum Demo {
         switch Arguments.value("--etape") {
         case "mail": freeze(mail)
         case "deux": freeze(mail, sms)
+        case "icones": freeze(notice("plein", "915027", "Lumio", .gmail, domain: "lumio.exemple", minutes: 10, age: 200), notice("large", "268450", "Marché Azur", .gmail, domain: "marche-azur.exemple", minutes: 10, age: 100))
         case "trois": freeze(notice("tri", "XK4E-A5MW", "Assurance Exemple Mutuelle", .gmail, minutes: 5, age: 250), mail, sms)
         case "sans-duree": freeze(notice("sms", "482913", "Banque Lumen", .messages, minutes: nil, age: 10))
         case "auto": freeze(sms) {
@@ -125,6 +128,14 @@ enum Demo {
     <svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 48 48"><title>Atelier Vélo</title><rect width="48" height="48" fill="#0f766e"/>\
     <g fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="14.5" cy="29" r="6.5"/><circle cx="33.5" cy="29" r="6.5"/>\
     <path d="M14.5 29l6-12h9l4 12M20.5 17l4 12 5-12M18 17h5M29.5 17l-1-3h4"/></g></svg>
+    """
+
+    /// Deux icônes de sites inventés : l'une a besoin d'une marge dans le rond, l'autre le remplit.
+    private static let wideIcon = """
+    <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><path d="M2 48L32 23v50z" fill="#e0342b"/><path d="M94 48L64 23v50z" fill="#1b56c4"/><circle cx="48" cy="48" r="10" fill="#1b56c4"/></svg>
+    """
+    private static let fullIcon = """
+    <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect x="1" y="1" width="94" height="94" rx="20" fill="#f2b705"/><path d="M38 28v40h24" fill="none" stroke="#222222" stroke-width="10"/></svg>
     """
 
     private static func showBackdrop() {
