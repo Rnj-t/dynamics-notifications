@@ -550,8 +550,8 @@ private struct IslandButton: ButtonStyle {
 private enum Palette {
     /// « .secondary » se lit mal sur le verre sombre.
     static let quiet = Color.primary.opacity(0.68)
-    /// Le même anneau pour tous : il indique le temps, et s'accorde avec n'importe quel logo.
-    static let ring = adaptive(light: NSColor(white: 0.07, alpha: 1), dark: .white)
+    /// Le même anneau pour tous les expéditeurs : bleu sur le verre clair, blanc sur le verre sombre et sur le noir.
+    static let ring = adaptive(light: NSColor(red: 0, green: 0.31, blue: 0.7, alpha: 1), dark: .white)
     private static let bright = NSColor(red: 0.19, green: 0.82, blue: 0.35, alpha: 1)
 
     static func green(_ style: IslandStyle) -> Color {
