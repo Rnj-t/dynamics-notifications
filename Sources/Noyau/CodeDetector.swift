@@ -52,37 +52,48 @@ public enum CodeDetector {
         guard !keywords.isEmpty else { return nil }
 
         let isAboutSigningIn = text.firstMatch(of: signingIn) != nil, isSelling = text.firstMatch(of: selling) != nil
+        // Dans une publicité, seul un code entouré de mots de connexion compte, quel que soit son format.
+        let signingInSpots = isSelling ? positions(in: text, of: signingInCode) : []
+        if isSelling, signingInSpots.isEmpty { return nil }
         var best: (score: Int, value: String)?
         var firstNear = 0
         for range in candidates(in: text) {
+            // Un mot ordinaire, comme « code » lui-même : inutile d'aller plus loin.
+            guard characters[range].contains(where: \.isNumber) || !characters[range].contains(where: \.isLowercase) else { continue }
             // Nombres et mots-clés arrivent dans l'ordre du texte : ne regarder que les voisins, sinon un long mail prend des secondes.
             while firstNear < keywords.count, keywords[firstNear].upperBound < range.lowerBound - reach { firstNear += 1 }
             let keywords = Array(keywords[firstNear...].prefix { $0.lowerBound <= range.upperBound + reach })
             guard let distance = keywords.compactMap({ gap(from: $0, to: range) }).min(), distance <= reach else { continue }
+            if isSelling, !signingInSpots.contains(where: { $0.lowerBound <= range.upperBound + reach && $0.upperBound >= range.lowerBound - reach }) { continue }
             let raw = String(characters[range])
             var score = reach - distance
             // Après son mot-clé, et à six chiffres : la forme la plus courante.
             if keywords.contains(where: { $0.upperBound <= range.lowerBound && range.lowerBound - $0.upperBound <= 30 }) { score += 40 }
             let value = clean(raw)
-            if value.count == 6, value.allSatisfy(\.isNumber) { score += 30 }
             let isDirect = keywords.contains { introduces($0, range, in: characters) }
+            let isAlone = isAlone(range, in: characters)
+            if isDirect || isAlone || value.count == 6 && value.allSatisfy(\.isNumber) { score += 30 }
             if looksLikeYear(value) {
                 // « © 2026 » suit souvent un code. Seuls « code : 2026 », ou 2026 seul sur sa ligne après le mot « code », en sont un.
-                guard distance <= 6 || isDirect || isAboutSigningIn && isAlone(range, in: characters) && keywords.contains(where: { $0.upperBound <= range.lowerBound }) else { continue }
+                guard distance <= 6 || isDirect || isAboutSigningIn && isAlone && keywords.contains(where: { $0.upperBound <= range.lowerBound }) else { continue }
                 score -= 40
             }
             // « BIENVENUE20 » ressemble à un code : le reste du message dit si c'est une publicité.
             if looksLikePromotion(value), isSelling || !isAboutSigningIn { continue }
+            if isUnusual(raw) {
+                // Trop long ou écrit en morceaux : peut-être un téléphone ou une référence. Il faut que le message l'annonce.
+                guard isAboutSigningIn, isDirect || isAlone else { continue }
+            }
             if !value.contains(where: \.isNumber) || value.contains(where: \.isLowercase) {
                 // Sans chiffre, ou en minuscules, c'est le plus souvent un mot : il faut que tout le message parle de connexion.
-                guard isAboutSigningIn, !isSelling, isDirect || isAlone(range, in: characters) else { continue }
+                guard isAboutSigningIn, isDirect || isAlone else { continue }
                 // « CONTINUER », seul sur sa ligne, est un bouton. Un code tiré au hasard a peu de voyelles.
                 if !value.contains(where: \.isNumber), !isDirect, value.filter({ "AEIOUY".contains($0) }).count * 4 > value.count { continue }
                 score -= 30
             }
             // Les vérifications sont lentes : les garder pour les nombres qui peuvent encore l'emporter.
             guard score > best?.score ?? .min, isPlausible(range, in: characters),
-                  !isSomethingElse(range, in: characters, keywords: keywords) else { continue }
+                  !isSomethingElse(range, in: characters, keywords: keywords, isAboutSigningIn: isAboutSigningIn) else { continue }
             best = (score, value)
         }
         return best.map { DetectedCode(value: $0.value, validMinutes: minutes) }
@@ -91,12 +102,21 @@ public enum CodeDetector {
     // MARK: - Nombres possibles
 
     private static func candidates(in text: String) -> [Range<Int>] {
-        positions(in: text, of: #/\bG-\d{6}\b|\b\d{3}[ \x{A0}\x{202F}\-]\d{3}\b|\b\d{4}[ \x{A0}\x{202F}\-]\d{4}\b|\b[A-Z0-9]{3,4}-[A-Z0-9]{3,4}\b|\b[A-Z0-9]{4,8}\b|\b[A-Za-z0-9]{6,8}\b/#)
+        positions(in: text, of: #/\bG-\d{6}\b|\b\d(?:[ \x{A0}\x{202F}\-]\d){3,7}\b|\b\d{2}(?:[ \x{A0}\x{202F}\-]\d{2}){1,3}\b|\b\d{3}(?:[ \x{A0}\x{202F}\-]\d{3}){2}\b|\b\d{3}[ \x{A0}\x{202F}\-]\d{3}\b|\b\d{4}[ \x{A0}\x{202F}\-]\d{4}\b|\b[A-Z0-9]{3,5}-[A-Z0-9]{3,5}\b|\b[A-Z0-9]{4,10}\b|\b[A-Za-z0-9]{4,10}\b/#)
     }
 
     /// Le message parle bien de se connecter ou de confirmer son identité.
     private static let signingIn = #/(?i)v[ée]rifi|connexion|connect(?:er|ez)\b|log[ \-]?in\b|sign[ \-]?in\b|sécurité|security|confirm|authenti|identi(?:té|ty|fi)|usage unique|one[ \-]time|\b(?:otp|2fa)\b/#
     private static let selling = #/(?i)\d ?%|\bpromo|\boffres?\b|\boffer|réduction|\bremise|livraison (?:offerte|gratuite)|free shipping|\bpanier|\bcheckout|\bsoldes\b|\bdiscount/#
+
+    /// Plus de huit signes, ou un découpage inhabituel : « 48 29 13 », « 4 8 2 9 1 3 », « 482 913 756 ».
+    private static func isUnusual(_ raw: String) -> Bool {
+        let pieces = raw.split { !$0.isNumber && !$0.isLetter }
+        return pieces.count > 2 || pieces.count == 2 && pieces[0].count < 3 && raw.first != "G" || pieces.reduce(0) { $0 + $1.count } > 8
+    }
+
+    /// Plus strict que `signingIn` : « connectez-vous » et « paiement sécurisé » se lisent aussi dans les publicités.
+    private static let signingInCode = #/(?i)codes? (?:d['’]|de |à )(?:v[ée]rif|s[ée]curité|connexion|confirmation|validation|authenti|identi|accès|usage unique)|(?:verification|security|log[ \-]?in|sign[ \-]?in|confirmation|authentication|access|one[ \-]time) (?:pass)?code|usage unique|one[ \-]time|(?:vous|te) connecter|finaliser (?:votre|ta) connexion|to (?:sign|log) ?in|v[ée]rifier (?:votre|ton)|verify your|(?:votre|ton|your) identi|\b(?:otp|2fa)\b/#
 
     /// « code est », « code: », « code de vérification : » : le mot annonce le code.
     private static func introduces(_ keyword: Range<Int>, _ range: Range<Int>, in text: [Character]) -> Bool {
@@ -105,8 +125,10 @@ public enum CodeDetector {
     }
 
     private static func isAlone(_ range: Range<Int>, in text: [Character]) -> Bool {
-        text[..<range.lowerBound].reversed().prefix { !$0.isNewline }.allSatisfy(\.isWhitespace)
-            && text[range.upperBound...].prefix { !$0.isNewline }.allSatisfy(\.isWhitespace)
+        // S'arrêter au premier signe : lire toute la ligne à chaque nombre prendrait des secondes sur un long mail.
+        let before = text[..<range.lowerBound].last { !$0.isWhitespace || $0.isNewline }
+        let after = text[range.upperBound...].first { !$0.isWhitespace || $0.isNewline }
+        return before?.isNewline != false && after?.isNewline != false
     }
 
     /// Un mot suivi de quelques chiffres.
@@ -117,7 +139,9 @@ public enum CodeDetector {
     private static func isPlausible(_ range: Range<Int>, in text: [Character]) -> Bool {
         let raw = text[range]
         // Un mot ordinaire n'est pas un code. En majuscules, `detect` tranche.
-        guard raw.contains(where: \.isNumber) || raw.count >= 5 && raw.allSatisfy(\.isUppercase) else { return false }
+        guard raw.contains(where: \.isNumber) || raw.count >= 5 && raw.allSatisfy({ $0.isUppercase || $0 == "-" }) else { return false }
+        // « 10h30 » est une heure.
+        if String(raw).wholeMatch(of: #/(?i)\d{1,2}h\d{2}/#) != nil { return false }
         let before = String(text[max(0, range.lowerBound - 3)..<range.lowerBound])
         let after = String(text[range.upperBound..<min(text.count, range.upperBound + 8)])
         // Un morceau de numéro de téléphone, de montant, de date ou de référence plus longue.
@@ -128,11 +152,16 @@ public enum CodeDetector {
     }
 
     /// Le mot qui précède dit parfois qu'il s'agit d'autre chose, sauf si « code » vient après lui.
-    private static func isSomethingElse(_ range: Range<Int>, in text: [Character], keywords: [Range<Int>]) -> Bool {
+    private static func isSomethingElse(_ range: Range<Int>, in text: [Character], keywords: [Range<Int>], isAboutSigningIn: Bool) -> Bool {
         let start = max(0, range.lowerBound - 32)
         let before = String(text[start..<range.lowerBound])
         let others = positions(in: before, of: #/(?i)\b(?:commande|order|facture|invoice|réf(?:érence)?|ref(?:erence)?|dossier|ticket|colis|suivi|tracking|terminant par|finissant par|ending in|ending with|carte|card|compte|account|téléphone|tél|tel|phone|appelez|appeler|call|stop(?: au)?|depuis|copyright)\b|n°|©/#)
         guard let last = others.last else { return false }
+        // « vous connecter à votre compte Exemple », puis le code seul sur sa ligne : ce n'est pas un numéro de compte.
+        let characters = Array(before), word = String(characters[last]), between = String(characters[last.upperBound...])
+        if isAboutSigningIn, isAlone(range, in: text), keywords.contains(where: { $0.upperBound <= range.lowerBound }),
+           word.wholeMatch(of: #/(?i)compte|account|téléphone|phone|carte|card|depuis/#) != nil, between.contains(where: \.isLetter),
+           between.firstMatch(of: #/(?i)\b(?:client|num[ée]ro|number|no)\b|:/#) == nil { return false }
         return !keywords.contains { $0.lowerBound >= start + last.upperBound && $0.upperBound <= range.lowerBound }
     }
 

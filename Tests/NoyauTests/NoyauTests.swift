@@ -29,6 +29,23 @@ import Testing
         ("Voici ton code de vérification\n\n1987\n\n© 2026 Exemple", "1987"),
         ("Votre code de vérification est 2031.", "2031"),
         ("Votre code de vérification est WXYZ12", "WXYZ12"),
+        // Le compte où l'on se connecte n'est pas un numéro de compte.
+        ("Saisissez le code suivant pour vous connecter à votre compte\nExemple\n\n482913\n\nIl s'agit d'un code à usage unique", "482913"),
+        ("Saisissez le code suivant pour vous connecter à votre compte Exemple\n482913\nIl s'agit d'un code de vérification", "482913"),
+        ("Use this code to sign in to your account at Example\n\n7412\n", "7412"),
+        ("Votre code pour valider le paiement par carte Exemple\n482913\nPour votre sécurité, ne le partagez pas", "482913"),
+        // Une mention commerciale en bas d'un vrai mail de connexion.
+        ("482913 est votre code de sécurité\nIl est valable 15 minutes.\nLivraison gratuite dès 10 €", "482913"),
+        ("Votre code de connexion : 7412\n\n-10 % sur votre prochaine commande", "7412"),
+        ("Votre code de vérification est qx4TRb\nProfitez de nos offres", "qx4TRb"),
+        // Les formats varient.
+        ("Votre code de connexion : 48 29 13", "482913"),
+        ("Votre code de vérification\n\n4 8 2 9 1 3\n\nExemple", "482913"),
+        ("Your security code is 482 913 756", "482913756"),
+        ("Votre code de vérification est 4829137560", "4829137560"),
+        ("Votre code de connexion : a7k2", "a7k2"),
+        ("Your confirmation code\n\nBXK-QWT\n\nExample", "BXK-QWT"),
+        ("Votre code d’accès : X7K2P-9QW4R. Connexion à Exemple", "X7K2P-9QW4R"),
     ])
     func trouve(message: String, expected: String) {
         #expect(CodeDetector.detect(in: message)?.value == expected)
@@ -52,6 +69,18 @@ import Testing
         "Le code source de Example7 est en ligne",
         "Pour ta sécurité, un code de connexion te sera demandé.\n\nCONTINUER\n\nExemple",
         "Un code de vérification a été envoyé sur ton iPhone15",
+        "Votre code de connexion arrive par SMS. Votre numéro de compte client\n482913",
+        "Votre code de connexion arrive par SMS. Votre compte :\n482913",
+        "Votre code de connexion arrive par SMS. Votre commande Exemple\n482913",
+        // Codes promo, de toutes les formes.
+        "-10 %* suppl. avec le code AB2027\nIl vous reste quelques jours",
+        "-20 % sur une sélection | Code : XY26\nMEUBLES",
+        "7,50 € de réduction\n\nAvec le code 31415 dès 2 offres",
+        "-15 % avec le code 482913. Connectez-vous à votre espace. Paiement sécurisé",
+        "10 % supplémentaires avec le code : FOLIEDEC26\nConfirmez votre panier",
+        "Un code de connexion te sera demandé à : 10h30",
+        "Un code de vérification sera envoyé au 06 12 34 56 78",
+        "Un code de vérification sera envoyé au 0612345678",
         "",
     ])
     func ignore(message: String) {
