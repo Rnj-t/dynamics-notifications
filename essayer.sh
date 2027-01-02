@@ -23,7 +23,7 @@ bouton=$((milieu + 105))
 capturer() { # nom, puis options de la démonstration
   local nom=$1; shift
   "$travail/survoler" 20 500
-  open -n "$app" --args --demo --fond "$PWD/Outils/fond.svg" "$@"
+  open -n "$app" --args --demo --fond "$PWD/Outils/${fond:-fond}.svg" "$@"
   sleep 2.5
   pgrep -x DynamicNotifications >/dev/null
   screencapture -x -R "$((milieu - 300)),0,600,300" "dist/$nom.png"
@@ -212,6 +212,10 @@ capturer verre-sans-duree --etape sans-duree --verre
 capturer verre-panne --etape panne --verre
 for etape in reduit reduit-deux reduit-long reduit-sans-duree reduit-copie; do capturer verre-$etape --etape $etape --verre; done
 capturer verre-reduit-deux-sombre --etape reduit-deux --verre --sombre
+# Sur un fond presque blanc, le bord du verre se voit le moins.
+fond=fond-clair capturer verre-fond-clair --etape sms --verre
+fond=fond-clair capturer verre-fond-clair-sombre --etape sms --verre --sombre
+fond=fond-clair capturer verre-reduit-fond-clair --etape reduit-deux --verre
 for etape in sms trois copie reduit-deux; do capturer noir-$etape --etape $etape --noir; done
 for mode in clair sombre; do
   open -n "$app" --args --demo --encoche --etape reglages --fond "$PWD/Outils/fond.svg" $([ $mode = sombre ] && echo --sombre)

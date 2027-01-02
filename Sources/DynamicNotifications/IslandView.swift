@@ -379,12 +379,33 @@ private struct DropSurface: ViewModifier {
 
     @ViewBuilder func body(content: Content) -> some View {
         if style == .glass {
-            content.clipShape(Drop.shape).glassEffect(.regular, in: Drop.shape)
+            content.background { GlassEdge() }.clipShape(Drop.shape).glassEffect(.regular, in: Drop.shape)
         } else {
             content.clipShape(Drop.shape)
                 .background { Drop.shape.fill(.black).shadow(color: .black.opacity(0.32), radius: 14, y: 8) }
                 .environment(\.colorScheme, .dark)
         }
+    }
+}
+
+/// Le bord lumineux du verre, vif en haut à gauche et en bas à droite : macOS ne dessine ici qu'un trait sombre.
+private struct GlassEdge: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Drop.shape.strokeBorder(
+            LinearGradient(stops: [
+                .init(color: .white, location: 0),
+                .init(color: .white.opacity(0.35), location: 0.3),
+                .init(color: .white.opacity(0.12), location: 0.55),
+                .init(color: .white.opacity(0.45), location: 0.78),
+                .init(color: .white, location: 1),
+            ], startPoint: UnitPoint(x: 0.41, y: -0.75), endPoint: UnitPoint(x: 0.59, y: 1.75)),
+            lineWidth: 1.25
+        )
+        .opacity(colorScheme == .dark ? 0.75 : 1)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
