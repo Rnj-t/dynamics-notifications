@@ -46,6 +46,18 @@ import Testing
         ("Votre code de connexion : a7k2", "a7k2"),
         ("Your confirmation code\n\nBXK-QWT\n\nExample", "BXK-QWT"),
         ("Votre code d’accès : X7K2P-9QW4R. Connexion à Exemple", "X7K2P-9QW4R"),
+        // Le mot suivant est collé au code.
+        ("Nous avons reçu une demande de confirmation de votre compte. Entrez ce code :482913Ne partagez ce code avec personne.", "482913"),
+        // « Code de vérification » est loin du code, et coupé par un retour à la ligne, dans un mail qui parle d'offres.
+        ("Pour finaliser votre connexion, entrez votre code de\nvérification dans l’appli Exemple. Une fois chose faite,\nvous pourrez profiter de tout ce que le club Exemple peut vous\noffrir. Voici votre code:\n482913 Gagnez 200 points et -10 %", "482913"),
+        // Une précaution suffit, même dans un mail commercial.
+        ("Voici votre code :\n7412\nIl expire dans 10 minutes.\nLivraison offerte", "7412"),
+        ("Votre code : 482913\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce mail. -10 % dès demain", "482913"),
+        ("Your code is 7412. Never share it. Free shipping today", "7412"),
+        // Le numéro du modèle de mail, en haut, n'est pas le code.
+        ("Votre code de sécurité ( )\n\n4127\n\nMadame, Monsieur,\n\nVoici le code de sécurité à communiquer à votre conseiller, afin de vérifier l'adresse e-mail de votre compte Exemple.\n\nLe code est valide jusqu'à 18h30, ce lundi 5 octobre 2026.\n\n\n482913\n\nSi vous n'êtes pas à l'origine de cette modification, contactez-nous.", "482913"),
+        // Loin dans un long mail.
+        (String(repeating: "Des nouvelles de la semaine. ", count: 300) + "Votre code de connexion : 482913", "482913"),
     ])
     func trouve(message: String, expected: String) {
         #expect(CodeDetector.detect(in: message)?.value == expected)
@@ -78,6 +90,7 @@ import Testing
         "7,50 € de réduction\n\nAvec le code 31415 dès 2 offres",
         "-15 % avec le code 482913. Connectez-vous à votre espace. Paiement sécurisé",
         "10 % supplémentaires avec le code : FOLIEDEC26\nConfirmez votre panier",
+        "-20 % avec le code 31415, valable 30 jours. Ne manquez pas nos offres",
         "Un code de connexion te sera demandé à : 10h30",
         "Un code de vérification sera envoyé au 06 12 34 56 78",
         "Un code de vérification sera envoyé au 0612345678",
